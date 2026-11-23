@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { authApi } from '../lib/api';
 import { useAuth } from '../stores/auth';
 import { Avatar } from './Avatar';
+import { LogoutIcon, type LogoutIconHandle } from './LogoutIcon';
 import { UserSearch } from './UserSearch';
 import { interviewsIsNew, NAV_ACTIONS, NAV_BRAND, NAV_LINKS, NAV_ROW, navLink } from './nav';
 import { focusRing, GlowBackdrop, Wordmark } from './ui';
@@ -12,6 +13,7 @@ export function AppShell({ children }: { children: ReactNode; wide?: boolean }) 
   const user = useAuth((s) => s.user);
   const clear = useAuth((s) => s.clear);
   const navigate = useNavigate();
+  const exitIcon = useRef<LogoutIconHandle>(null);
 
   const logout = async () => {
     await authApi.logout().catch(() => undefined);
@@ -65,11 +67,18 @@ export function AppShell({ children }: { children: ReactNode; wide?: boolean }) 
                 )}
               </NavLink>
             )}
+            {/* Just the glyph: the arrow steps out of the door on hover or focus (lucide-animated). */}
             <button
               onClick={logout}
-              className={`min-h-9 cursor-pointer whitespace-nowrap text-xs uppercase tracking-widest text-ash-300 transition-colors duration-200 hover:text-azure ${focusRing}`}
+              aria-label="Log out"
+              title="Log out"
+              onPointerEnter={() => exitIcon.current?.startAnimation()}
+              onPointerLeave={() => exitIcon.current?.stopAnimation()}
+              onFocus={() => exitIcon.current?.startAnimation()}
+              onBlur={() => exitIcon.current?.stopAnimation()}
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center text-ash-300 transition-colors duration-200 hover:text-azure ${focusRing}`}
             >
-              Log out
+              <LogoutIcon ref={exitIcon} size={20} />
             </button>
           </div>
           <div className="order-last flex w-full justify-center xl:hidden md:col-span-3">

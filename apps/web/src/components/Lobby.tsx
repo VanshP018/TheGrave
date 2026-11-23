@@ -1,12 +1,11 @@
-import { LANGUAGES, type Ack, type Language, type MatchMode } from '@thegrave/shared';
+import { type Ack, type MatchMode } from '@thegrave/shared';
 import { serverNow } from '../lib/clock';
 import { getSocket } from '../lib/socket';
 import { useNow } from '../lib/useNow';
+import { useOnlineCount } from '../lib/useOnlineCount';
 import { useAuth } from '../stores/auth';
 import { useLobby } from '../stores/lobby';
 import { useRoom } from '../stores/room';
-import { LANGUAGE_LABEL } from './battle/ProblemPanel';
-import { ChevronIcon } from './battle/icons';
 import { Dot, ModeCard } from './play/ModeCard';
 import { btnSecondary, focusRing } from './ui';
 
@@ -25,21 +24,14 @@ export function Lobby() {
 }
 
 /**
- * The big "Find match" card for a mode's ranked queue. It carries the connection state, the language
- * (DSA) or format (programming), and turns into the searching timer with a cancel while queued.
+ * The big "Find match" card for a mode's ranked queue. It carries the connection state and turns into
+ * the searching timer with a cancel while queued. The language is picked in the battle's editor.
  */
-export function FindMatchCard({
-  mode = 'DSA',
-  language,
-  onLanguage,
-}: {
-  mode?: MatchMode;
-  language?: Language;
-  onLanguage?: (l: Language) => void;
-}) {
+export function FindMatchCard({ mode = 'DSA' }: { mode?: MatchMode }) {
   const { connected, status, mode: queueMode, joinedAt, match, set } = useLobby();
   const me = useAuth((s) => s.user?.id);
   const inRoom = useRoom((s) => !!s.room);
+  const online = useOnlineCount(mode);
   useNow();
   const mine = queueMode === mode;
   const searching = status === 'queued' && mine;
@@ -75,7 +67,11 @@ export function FindMatchCard({
         ) : (
           <>
             <Dot on={connected} ping={connected} />
-            {connected ? 'Online' : 'Connecting…'}
+            {connected ? (
+              <span className="tabular-nums">{online.toLocaleString()} online</span>
+            ) : (
+              'Connecting…'
+            )}
           </>
         )
       }
@@ -143,26 +139,6 @@ export function FindMatchCard({
           >
             Cancel search
           </button>
-        ) : mode === 'DSA' && onLanguage ? (
-          <label className="relative inline-flex items-center gap-2 text-xs text-white/75">
-            Language
-            <span className="relative inline-flex">
-              <select
-                value={language}
-                onChange={(e) => onLanguage(e.target.value as Language)}
-                disabled={taken}
-                aria-label="Preferred language"
-                className={`cursor-pointer appearance-none rounded-md bg-black/25 py-1.5 pl-3 pr-8 text-sm text-white ring-1 ring-inset ring-white/20 transition-colors hover:bg-black/35 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l} value={l} className="text-black">
-                    {LANGUAGE_LABEL[l]}
-                  </option>
-                ))}
-              </select>
-              <ChevronIcon className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/70" />
-            </span>
-          </label>
         ) : undefined
       }
     />

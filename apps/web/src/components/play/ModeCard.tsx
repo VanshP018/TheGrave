@@ -53,25 +53,25 @@ const TONES = {
   // The action you came here for: azure, the site accent.
   azure: {
     card: 'bg-gradient-to-br from-[#2b7fd9] via-[#1d5a9e] to-[#0e2f52] shadow-[inset_0_0_0_1px_rgb(168_219_255/0.3),0_24px_50px_-28px_rgb(43_127_217/0.8)] enabled:hover:shadow-[inset_0_0_0_1px_rgb(168_219_255/0.55),0_28px_60px_-26px_rgb(92_184_255/0.8)]',
-    badge: 'bg-white/15 text-white ring-1 ring-inset ring-white/30',
+    badge: 'text-white',
     sub: 'text-white/75',
   },
   // Programming's primary: emerald, so the debugging page reads as its own place.
   emerald: {
     card: 'bg-gradient-to-br from-[#2f9e6e] via-[#1f6b4c] to-[#0c2e22] shadow-[inset_0_0_0_1px_rgb(134_239_172/0.3),0_24px_50px_-28px_rgb(47_158_110/0.8)] enabled:hover:shadow-[inset_0_0_0_1px_rgb(134_239_172/0.55),0_28px_60px_-26px_rgb(52_211_153/0.7)]',
-    badge: 'bg-white/15 text-white ring-1 ring-inset ring-white/30',
+    badge: 'text-white',
     sub: 'text-white/75',
   },
   // Programming's second action: deep forest slate.
   forest: {
     card: 'bg-gradient-to-br from-[#1f2f2a] via-[#141d1a] to-[#0a0e0d] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_24px_50px_-30px_rgb(0_0_0)] enabled:hover:shadow-[inset_0_0_0_1px_rgb(52_211_153/0.5),0_28px_60px_-28px_rgb(52_211_153/0.3)]',
-    badge: 'bg-white/[0.08] text-emerald-300 ring-1 ring-inset ring-white/15',
+    badge: 'text-emerald-300',
     sub: 'text-ash-300',
   },
   // The second action: graphite with an azure edge, so the pair reads as one family.
   graphite: {
     card: 'bg-gradient-to-br from-[#26303b] via-[#171d24] to-[#0c0f13] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_24px_50px_-30px_rgb(0_0_0)] enabled:hover:shadow-[inset_0_0_0_1px_rgb(92_184_255/0.5),0_28px_60px_-28px_rgb(92_184_255/0.35)]',
-    badge: 'bg-white/[0.08] text-azure-light ring-1 ring-inset ring-white/15',
+    badge: 'text-azure-light',
     sub: 'text-ash-300',
   },
 } as const;
@@ -84,8 +84,8 @@ const TONES = {
 export function ModeCard(props: {
   tone: keyof typeof TONES;
   art: Art;
-  /** Top-left pill, e.g. the connection state. */
-  pill: ReactNode;
+  /** Top-left status line, e.g. how many players are online. */
+  pill?: ReactNode;
   /** Top-right label. */
   tag: string;
   title: string;
@@ -114,13 +114,11 @@ export function ModeCard(props: {
         kind={art}
         className="-bottom-8 -right-10 h-[115%] w-auto transition-transform duration-500 group-hover:scale-105"
       />
-      <div className="relative flex items-start justify-between gap-3">
-        <span
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium ${t.badge}`}
-        >
+      <div className="relative flex items-center justify-between gap-3">
+        <span className={`inline-flex items-center gap-2 text-sm font-medium ${t.badge}`}>
           {pill}
         </span>
-        <span className={`pt-1 text-sm ${t.sub}`}>{tag}</span>
+        <span className={`text-sm ${t.sub}`}>{tag}</span>
       </div>
 
       {body ? (

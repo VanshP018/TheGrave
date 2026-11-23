@@ -24,7 +24,7 @@ test('the Interviews link sits in the nav and opens the form', async ({ page }) 
   await link.click();
   await expect(page).toHaveURL(/\/interviews$/);
   await expect(
-    page.getByRole('heading', { name: 'Interview questions from your own code' }),
+    page.getByRole('heading', { name: 'Practise with your AI interviewer' }),
   ).toBeVisible();
   // the "new" shimmer stops once you are on the page, like the other links' active state
   await expect(link).not.toHaveClass(/nav-wave/);
@@ -34,7 +34,7 @@ test('analyse a repo: progress, question cards, history, delete; docs-only repo 
   page,
 }) => {
   await registerViaUi(page, `intv${Date.now() % 100000}`);
-  await page.goto('/interviews');
+  await page.goto('/interviews/github');
 
   // invalid URL: inline error, nothing sent
   const field = page.getByLabel('GitHub repository URL');

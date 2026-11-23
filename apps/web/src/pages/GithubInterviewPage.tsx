@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { AppShell } from '../components/AppShell';
 import { AnalysisList } from '../components/interviews/AnalysisList';
 import { RepoForm } from '../components/interviews/RepoForm';
-import { card, PageHeader } from '../components/ui';
+import { card, focusRing, PageHeader } from '../components/ui';
 import { isActive, useInterviews } from '../lib/interviews';
 
 const STEPS = [
@@ -11,8 +11,8 @@ const STEPS = [
   'You get questions with the exact lines they come from',
 ];
 
-/** Interview prep: paste a repo, then browse earlier analyses (plan.md 2.1). */
-export function InterviewsPage() {
+/** GitHub Project Interview: paste a repo, then browse earlier analyses (plan.md 2.1). */
+export function GithubInterviewPage() {
   const navigate = useNavigate();
   const { data, isPending, isError, refetch } = useInterviews();
   const items = data?.items ?? [];
@@ -26,8 +26,14 @@ export function InterviewsPage() {
   return (
     <AppShell>
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
-        <div className="max-w-2xl">
-          <PageHeader eyebrow="Interviews" title="Interview questions from your own code">
+        <Link to="/interviews" className={`text-sm text-ash-300 hover:text-ink ${focusRing}`}>
+          ← GRAVE Interviews
+        </Link>
+        <div className="mt-4 max-w-2xl">
+          <PageHeader
+            eyebrow="GitHub Project Interview"
+            title="Interview questions from your own code"
+          >
             Paste a public GitHub repo. We read the parts an interviewer would, then ask what they’d
             ask.
           </PageHeader>

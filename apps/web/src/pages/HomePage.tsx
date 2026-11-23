@@ -5,7 +5,6 @@ import { FindMatchCard, Lobby } from '../components/Lobby';
 import { PracticeList } from '../components/play/PracticeList';
 import { RoomPanel } from '../components/play/RoomPanel';
 import { api } from '../lib/api';
-import { usePreferredLanguage } from '../lib/preferences';
 import { useRoom } from '../stores/room';
 
 /** The play page (decision.md D-064, D-065): ranked matchmaking and private rooms on top, practice below. */
@@ -13,7 +12,6 @@ export function HomePage() {
   // Fetched through the API (not just read from the store) so the 401 → refresh → retry path is exercised,
   // and refetched after every battle so the rating shown is current.
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => api<PublicUser>('/me') });
-  const [language, setLanguage] = usePreferredLanguage();
   const inRoom = useRoom((s) => !!s.room);
 
   return (
@@ -36,7 +34,7 @@ export function HomePage() {
         </p>
 
         <div className="mt-4">
-          <RoomPanel lead={<FindMatchCard language={language} onLanguage={setLanguage} />} />
+          <RoomPanel lead={<FindMatchCard />} />
         </div>
 
         <PracticeList />

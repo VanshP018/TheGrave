@@ -34,7 +34,7 @@ function Message({ children }: { children: React.ReactNode }) {
     <AppShell>
       <section className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6">
         <div className={`${card} p-6 text-ash-300`}>{children}</div>
-        <Link to="/interviews" className={`${btnSecondary} mt-6`}>
+        <Link to="/interviews/github" className={`${btnSecondary} mt-6`}>
           Back to interviews
         </Link>
       </section>
@@ -96,7 +96,10 @@ export default function InterviewDetailPage() {
   return (
     <AppShell>
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
-        <Link to="/interviews" className={`text-sm text-ash-300 hover:text-ink ${focusRing}`}>
+        <Link
+          to="/interviews/github"
+          className={`text-sm text-ash-300 hover:text-ink ${focusRing}`}
+        >
           ← All analyses
         </Link>
         <div className="mt-4 max-w-3xl">
@@ -151,7 +154,7 @@ export default function InterviewDetailPage() {
                 >
                   Try again
                 </button>
-                <Link to="/interviews" className={btnSecondary}>
+                <Link to="/interviews/github" className={btnSecondary}>
                   Back
                 </Link>
               </div>
@@ -199,7 +202,9 @@ export default function InterviewDetailPage() {
                       type="button"
                       disabled={remove.isPending}
                       onClick={() =>
-                        remove.mutate(d.id, { onSuccess: () => void navigate('/interviews') })
+                        remove.mutate(d.id, {
+                          onSuccess: () => void navigate('/interviews/github'),
+                        })
                       }
                       className={`${btnSecondary} border-red-400/40 text-red-400`}
                     >

@@ -306,12 +306,6 @@ export function RoomPanel({
       <ModeCard
         tone={defaultMode === 'DSA' ? 'graphite' : 'forest'}
         art={defaultMode === 'DSA' ? 'rooms' : 'pair'}
-        pill={
-          <>
-            <UsersIcon className="h-4 w-4" />
-            Friends
-          </>
-        }
         tag="Friendly · unrated"
         title="Create room"
         subtitle={`Challenge a friend to a ${defaultMode === 'DSA' ? 'DSA problem' : 'debugging race'}`}
@@ -331,12 +325,12 @@ export function RoomPanel({
               placeholder="HAVE A CODE?"
               autoComplete="off"
               spellCheck={false}
-              className={`h-10 min-w-0 flex-1 rounded-md bg-black/30 px-3 text-center font-mono text-sm uppercase tracking-[0.25em] text-ink ring-1 ring-inset ring-white/15 placeholder:tracking-[0.15em] placeholder:text-ash-400 ${focusRing}`}
+              className={`h-10 min-w-0 flex-1 rounded-full bg-black/30 px-4 text-center font-mono text-sm uppercase tracking-[0.25em] text-ink ring-1 ring-inset ring-white/15 placeholder:tracking-[0.15em] placeholder:text-ash-400 ${focusRing}`}
             />
             <button
               type="submit"
               disabled={disabled || normalizeRoomCode(code).length !== ROOM_CODE_LENGTH}
-              className={`${btnSecondary} min-h-10 rounded-md bg-black/20`}
+              className={`${btnSecondary} min-h-10 !rounded-full bg-black/20 px-5`}
             >
               Join
             </button>

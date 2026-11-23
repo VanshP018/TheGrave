@@ -8,7 +8,8 @@ import {
 } from './components/ProtectedRoute';
 import { refreshSession } from './lib/api';
 import { HomePage } from './pages/HomePage';
-import { InterviewsPage } from './pages/InterviewsPage';
+import { GithubInterviewPage } from './pages/GithubInterviewPage';
+import { InterviewsHubPage } from './pages/InterviewsHubPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -57,7 +58,8 @@ export default function App() {
           }
         />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
-        <Route path="/interviews" element={<InterviewsPage />} />
+        <Route path="/interviews" element={<InterviewsHubPage />} />
+        <Route path="/interviews/github" element={<GithubInterviewPage />} />
         <Route
           path="/interviews/:id"
           element={
