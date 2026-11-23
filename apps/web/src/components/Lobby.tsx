@@ -100,13 +100,13 @@ export function FindMatchCard({ mode = 'DSA' }: { mode?: MatchMode }) {
               <div className="mt-4 flex gap-3">
                 <button
                   onClick={() => respond(true)}
-                  className={`inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-md bg-white px-5 text-sm font-semibold text-[#0a0a0a] transition hover:brightness-95 active:scale-[0.97] ${focusRing}`}
+                  className={`inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-[#0a0a0a] transition hover:brightness-95 active:scale-[0.97] ${focusRing}`}
                 >
                   Accept
                 </button>
                 <button
                   onClick={() => respond(false)}
-                  className={`${btnSecondary} flex-1 rounded-md border-white/30 bg-black/20`}
+                  className={`${btnSecondary} flex-1 !rounded-full border-white/30 bg-black/20`}
                 >
                   Decline
                 </button>
@@ -135,7 +135,7 @@ export function FindMatchCard({ mode = 'DSA' }: { mode?: MatchMode }) {
         searching ? (
           <button
             onClick={leave}
-            className={`${btnSecondary} rounded-md border-white/30 bg-black/20`}
+            className={`${btnSecondary} !rounded-full border-white/30 bg-black/20 px-5`}
           >
             Cancel search
           </button>

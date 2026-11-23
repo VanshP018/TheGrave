@@ -9,7 +9,8 @@ import { PlayerChip } from './Players';
 const iconBtn = `relative grid h-8 w-8 cursor-pointer place-items-center rounded-full text-ash-400 transition-colors hover:bg-white/[0.07] hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`;
 
 /**
- * Centre of the battle bar (decision.md D-068): offer-draw and quit beside your avatar, then the opponent.
+ * Centre of the battle bar (decision.md D-068): offer-draw beside your avatar, then the opponent. Quitting
+ * is {@link QuitButton}, at the start of the bar.
  * An incoming draw offer drops down underneath with Accept / Decline.
  */
 export function BattleHud(props: {
@@ -40,10 +41,6 @@ export function BattleHud(props: {
       setBusy(false);
     }
   };
-  const quit = () => {
-    if (window.confirm('Quit this battle? Your opponent wins.')) void act('resign');
-  };
-
   return (
     <div className="relative order-last flex w-full items-center justify-center gap-3 lg:order-none lg:w-auto">
       <div className="flex items-center gap-0.5" role="group" aria-label="Battle actions">
@@ -58,15 +55,6 @@ export function BattleHud(props: {
           {myOffer && (
             <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-azure motion-safe:animate-pulse" />
           )}
-        </button>
-        <button
-          onClick={quit}
-          disabled={!live || busy}
-          aria-label="Quit the battle"
-          title="Quit (your opponent wins)"
-          className={`${iconBtn} hover:!text-red-400`}
-        >
-          <FlagIcon className="h-4 w-4" />
         </button>
       </div>
       <PlayerChip p={mine} total={v.totalTests} me now={now} />
@@ -104,5 +92,42 @@ export function BattleHud(props: {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The quit flag, where the Back link used to be: the only way out of a live battle. Asks first, then
+ * resigns (your opponent wins).
+ */
+export function QuitButton({ v, live }: { v: BattleView; live: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const quit = async () => {
+    if (!window.confirm('Quit this battle? Your opponent wins.')) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/matches/${v.id}/resign`, { method: 'POST', json: {} });
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : 'Could not reach the server');
+      setTimeout(() => setError(null), 4000);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      onClick={() => void quit()}
+      disabled={!live || busy}
+      aria-label="Quit the battle"
+      title={error ?? 'Quit (your opponent wins)'}
+      className={`grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+        error
+          ? 'text-orange-400'
+          : 'text-ash-300 enabled:hover:bg-red-500/10 enabled:hover:text-red-400'
+      } ${focusRing}`}
+    >
+      <FlagIcon className="h-4 w-4" />
+    </button>
   );
 }

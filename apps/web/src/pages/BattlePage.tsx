@@ -8,13 +8,12 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { CodeEditor } from '../components/battle/CodeEditor';
 import { Confetti } from '../components/battle/Confetti';
 import { ConsolePanel, type ConsoleTab } from '../components/battle/ConsolePanel';
 import { clock } from '../components/battle/format';
 import {
-  BackIcon,
   ChevronIcon,
   ClockIcon,
   CollapseIcon,
@@ -25,7 +24,7 @@ import {
   SwordsIcon,
 } from '../components/battle/icons';
 import type { JudgeState } from '../components/battle/Judging';
-import { BattleHud } from '../components/battle/BattleHud';
+import { BattleHud, QuitButton } from '../components/battle/BattleHud';
 import { MatchPanel } from '../components/battle/Players';
 import { ProjectWorkspace } from '../components/project/ProjectWorkspace';
 import { LANGUAGE_LABEL, ProblemPanel } from '../components/battle/ProblemPanel';
@@ -249,17 +248,7 @@ export default function BattlePage() {
         onSubmitted={() => void refetch()}
         headerStart={
           <>
-            <Link
-              to="/projects"
-              onClick={(e) => {
-                if (live && !window.confirm('Leave the arena? The clock keeps running.'))
-                  e.preventDefault();
-              }}
-              className={`flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-ash-800 ${focusRing}`}
-            >
-              <BackIcon className="h-4 w-4" />
-              Back
-            </Link>
+            <QuitButton v={v} live={live} />
             <span className="h-5 w-px shrink-0 bg-ash-700" aria-hidden />
             <p className="truncate text-sm font-semibold text-ink" data-testid="problem-title">
               {v.project.title}
@@ -286,7 +275,7 @@ export default function BattlePage() {
         onClick={run}
         disabled={!canAct || !v.problem}
         title="Run against the examples (Ctrl/⌘ + Enter)"
-        className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-ash-700 bg-ash-900 px-4 text-sm font-medium text-ink transition-colors hover:border-ash-600 hover:bg-ash-800 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+        className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-ash-700 bg-ash-900 px-5 text-sm font-medium text-ink transition-colors hover:border-ash-600 hover:bg-ash-800 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
       >
         <PlayIcon className="h-3.5 w-3.5" />
         {busy === 'run' ? 'Running…' : 'Run'}
@@ -295,7 +284,7 @@ export default function BattlePage() {
         onClick={submit}
         disabled={!canAct || !v.problem}
         title="Judge against every test (Ctrl/⌘ + Shift + Enter)"
-        className={`${btnPrimary} h-10 rounded-md px-5`}
+        className={`${btnPrimary} h-10 !rounded-full px-6`}
       >
         {busy === 'submit' ? 'Submitting…' : 'Submit'}
       </button>
@@ -308,17 +297,7 @@ export default function BattlePage() {
       {/* Three columns on desktop so the players sit exactly in the middle (decision.md D-068). */}
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-ash-700/60 px-3 py-2 sm:px-4 lg:grid lg:h-16 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="flex min-w-0 items-center gap-3">
-          <Link
-            to="/play"
-            onClick={(e) => {
-              if (live && !window.confirm('Leave the arena? The clock keeps running.'))
-                e.preventDefault();
-            }}
-            className={`flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-ash-800 ${focusRing}`}
-          >
-            <BackIcon className="h-4 w-4" />
-            Back
-          </Link>
+          <QuitButton v={v} live={live} />
           <span className="h-5 w-px shrink-0 bg-ash-700" aria-hidden />
           <p className="truncate text-sm font-semibold text-ink">
             {v.problem?.title ?? 'Waiting for the problem…'}

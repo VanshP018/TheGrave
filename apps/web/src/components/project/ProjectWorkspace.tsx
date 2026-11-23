@@ -241,7 +241,7 @@ export function ProjectWorkspace(props: {
             onClick={() => void runTests()}
             disabled={busy !== null || !canAct}
             title={`Run the visible tests: ${testCommand} (Ctrl/⌘ + Enter)`}
-            className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-ash-700 bg-ash-900 px-4 text-sm font-medium text-ink transition-colors hover:border-ash-600 hover:bg-ash-800 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+            className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-ash-700 bg-ash-900 px-5 text-sm font-medium text-ink transition-colors hover:border-ash-600 hover:bg-ash-800 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
           >
             <PlayIcon className="h-3.5 w-3.5" />
             {busy === 'test' ? 'Testing…' : 'Run tests'}
@@ -250,7 +250,7 @@ export function ProjectWorkspace(props: {
             onClick={() => void submit()}
             disabled={busy !== null || !canAct}
             title="Grade against the hidden tests (Ctrl/⌘ + Shift + Enter)"
-            className={`${btnPrimary} h-10 rounded-md px-5`}
+            className={`${btnPrimary} h-10 !rounded-full px-6`}
           >
             {busy === 'submit' ? 'Grading…' : 'Submit'}
           </button>
