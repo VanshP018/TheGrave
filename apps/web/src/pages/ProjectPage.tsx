@@ -51,7 +51,7 @@ export default function ProjectPage() {
             className={`flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-ash-800 ${focusRing}`}
           >
             <BackIcon className="h-4 w-4" />
-            Programming
+            Debug
           </Link>
           <span className="h-5 w-px shrink-0 bg-ash-700" aria-hidden />
           <p className="truncate text-sm font-semibold text-ink">{project.title}</p>

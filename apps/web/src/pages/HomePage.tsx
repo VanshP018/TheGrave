@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { PublicUser } from '@thegrave/shared';
 import { AppShell } from '../components/AppShell';
+import { PracticeLayout } from '../components/play/PracticeLayout';
 import { FindMatchCard, Lobby } from '../components/Lobby';
 import { PracticeList } from '../components/play/PracticeList';
 import { RoomPanel } from '../components/play/RoomPanel';
@@ -16,7 +17,7 @@ export function HomePage() {
 
   return (
     <AppShell wide>
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+      <PracticeLayout>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.3em] text-azure">Lobby</p>
@@ -38,7 +39,7 @@ export function HomePage() {
         </div>
 
         <PracticeList />
-      </section>
+      </PracticeLayout>
     </AppShell>
   );
 }

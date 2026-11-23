@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink, useLocation, useNavigate } from 'react-router';
 import { authApi } from '../lib/api';
 import { useAuth } from '../stores/auth';
 import { Avatar } from './Avatar';
@@ -13,6 +13,7 @@ export function AppShell({ children }: { children: ReactNode; wide?: boolean }) 
   const user = useAuth((s) => s.user);
   const clear = useAuth((s) => s.clear);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const exitIcon = useRef<LogoutIconHandle>(null);
 
   const logout = async () => {
@@ -31,11 +32,14 @@ export function AppShell({ children }: { children: ReactNode; wide?: boolean }) 
         <div className={`${NAV_ROW} md:h-auto! md:py-2 xl:h-16! xl:py-0`}>
           <Wordmark className={NAV_BRAND} />
           <nav aria-label="Main" className={NAV_LINKS}>
-            <NavLink to="/play" className={({ isActive }) => navLink(isActive)}>
-              DSA
-            </NavLink>
-            <NavLink to="/projects" className={({ isActive }) => navLink(isActive)}>
-              Programming
+            {/* Practice covers DSA (/play) and Debug (/projects); the sidebar on those pages switches between them. */}
+            <NavLink
+              to="/play"
+              className={() =>
+                navLink(pathname.startsWith('/play') || pathname.startsWith('/projects'))
+              }
+            >
+              Practice
             </NavLink>
             {/* New: the label carries a drifting light for a couple of weeks after launch (nav.ts). */}
             <NavLink

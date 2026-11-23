@@ -1,11 +1,12 @@
 import { AppShell } from '../components/AppShell';
+import { PracticeLayout } from '../components/play/PracticeLayout';
 import { FindMatchCard, Lobby } from '../components/Lobby';
 import { RoomPanel } from '../components/play/RoomPanel';
 import { ProjectPracticeList } from '../components/project/ProjectPracticeList';
 import { useRoom } from '../stores/room';
 
 /**
- * Programming (decision.md D-066, D-067, D-069): ranked matchmaking and private rooms on top, the practice
+ * Debug, formerly Programming (decision.md D-066, D-067, D-069): ranked matchmaking and private rooms on top, the practice
  * set below, laid out like the DSA page.
  */
 export function ProjectsPage() {
@@ -13,9 +14,9 @@ export function ProjectsPage() {
 
   return (
     <AppShell wide>
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
+      <PracticeLayout>
         <div className="max-w-2xl">
-          <p className="text-xs font-medium uppercase tracking-[0.3em] text-azure">Programming</p>
+          <p className="text-xs font-medium uppercase tracking-[0.3em] text-azure">Debug</p>
           <h1 className="mt-2 text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
             Debug real codebases
           </h1>
@@ -39,7 +40,7 @@ export function ProjectsPage() {
         </div>
 
         <ProjectPracticeList />
-      </section>
+      </PracticeLayout>
     </AppShell>
   );
 }

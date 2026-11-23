@@ -45,7 +45,7 @@ test('debug a codebase: terminal, tests, a failing then a passing submission', a
   await registerViaUi(page, username);
   await expect(page.getByRole('heading', { name: `Welcome, ${username}` })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Programming', exact: true }).click();
+  await page.getByRole('link', { name: /^Debug/ }).click();
   await expect(page.getByText('0/5 solved')).toBeVisible();
   await page.getByRole('link', { name: /Fix the Shopping Cart/ }).click();
   await expect(page.getByTestId('project-title')).toHaveText(cart.title);
@@ -80,7 +80,7 @@ test('debug a codebase: terminal, tests, a failing then a passing submission', a
     timeout: 30_000,
   });
 
-  await page.getByRole('link', { name: 'Programming' }).first().click();
+  await page.getByRole('link', { name: 'Debug', exact: true }).click();
   await expect(page.getByText('1/5 solved')).toBeVisible();
 });
 
@@ -91,7 +91,7 @@ test('ranked programming battle: same codebase, first full pass wins', async ({ 
     const username = `${name}${Date.now() % 100000}`;
     await registerViaUi(page, username);
     await expect(page.getByRole('button', { name: 'Find match' })).toBeEnabled();
-    await page.getByRole('link', { name: 'Programming', exact: true }).click();
+    await page.getByRole('link', { name: /^Debug/ }).click();
     await expect(page.getByText('Ranked debugging')).toBeVisible();
     players.push(page);
   }
