@@ -1,11 +1,14 @@
+import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { focusRing } from '../ui';
 import Orb from './Orb';
+import StarBorder from './StarBorder';
 
 export interface ConsoleMode {
   id: string;
   title: string;
+  /** One short line under the modes. */
   intro: string;
   /** The orb's three colours (main, highlight, deep) while this mode is selected. */
   colors: [string, string, string];
@@ -13,12 +16,13 @@ export interface ConsoleMode {
   to?: string;
 }
 
-/** "GitHub Project Interview" → "GitHub Project": the chips have no room for the shared word. */
+/** "GitHub Project Interview" → "GitHub Project": the tabs have no room for the shared word. */
 const short = (title: string) => title.replace(/ Interview$/, '');
 
 /**
- * The interviewer up top: the voice orb (React Bits Orb, a WebGL shader) over a soft glow (both in the selected mode's colours), a row of
- * interview modes to pick from and a Start button. The orb wakes up while Start is hovered or focused.
+ * The interviewer: the voice orb (React Bits Orb), a tab row of modes with a sliding highlight
+ * (framer-motion shared layout), one short line about the selected mode and Start (React Bits StarBorder:
+ * a light that travels the button's edge). The orb takes the mode's colours and wakes while Start is hovered.
  */
 export function InterviewConsole({ modes }: { modes: ConsoleMode[] }) {
   const navigate = useNavigate();
@@ -47,17 +51,10 @@ export function InterviewConsole({ modes }: { modes: ConsoleMode[] }) {
         />
       </div>
 
-      <p className="mt-6 text-sm font-medium text-ink" aria-live="polite">
-        {mode.title}
-      </p>
-      <p className="mt-1.5 max-w-md text-center text-sm leading-relaxed text-ash-300">
-        {mode.intro}
-      </p>
-
       <div
         role="radiogroup"
         aria-label="Interview mode"
-        className="mt-8 flex max-w-full flex-wrap justify-center gap-2"
+        className="mt-10 flex max-w-full flex-wrap justify-center gap-1 rounded-3xl bg-white/[0.03] p-1 ring-1 ring-inset ring-white/[0.06] sm:rounded-full"
       >
         {modes.map((m) => {
           const on = m.id === selected;
@@ -68,41 +65,54 @@ export function InterviewConsole({ modes }: { modes: ConsoleMode[] }) {
               role="radio"
               aria-checked={on}
               onClick={() => setSelected(m.id)}
-              className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-4 text-sm transition-colors ${focusRing} ${
-                on
-                  ? 'bg-white text-[#0a0a0a]'
-                  : 'bg-white/[0.05] text-ash-300 ring-1 ring-inset ring-white/10 hover:bg-white/[0.09] hover:text-ink'
+              className={`relative h-8 cursor-pointer rounded-full px-3.5 text-[13px] transition-colors ${focusRing} ${
+                on ? 'text-ink' : 'text-ash-400 hover:text-ink'
               }`}
             >
-              {short(m.title)}
-              {!m.to && (
-                <span
-                  className={`text-[10px] uppercase tracking-wider ${on ? 'text-[#0a0a0a]/50' : 'text-ash-400'}`}
-                >
-                  Soon
-                </span>
+              {on && (
+                <motion.span
+                  layoutId="interview-mode"
+                  className="absolute inset-0 rounded-full bg-white/[0.09] ring-1 ring-inset ring-white/10"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                />
               )}
+              <span className="relative">{short(m.title)}</span>
             </button>
           );
         })}
       </div>
 
-      <button
-        type="button"
-        disabled={!live}
-        onClick={() => mode.to && void navigate(mode.to)}
-        onPointerEnter={() => setArmed(true)}
-        onPointerLeave={() => setArmed(false)}
-        onFocus={() => setArmed(true)}
-        onBlur={() => setArmed(false)}
-        className={`mt-8 inline-flex min-h-12 items-center gap-2 rounded-full px-8 text-sm font-semibold transition ${focusRing} ${
-          live
-            ? 'cursor-pointer bg-azure text-hero-bg shadow-[0_0_40px_-8px_rgb(92_184_255/0.7)] hover:brightness-110 active:scale-[0.97]'
-            : 'cursor-not-allowed bg-white/[0.06] text-ash-400'
-        }`}
-      >
-        {live ? 'Start interview' : 'Coming soon'}
-      </button>
+      <p className="mt-5 text-sm text-ash-400" aria-live="polite">
+        {mode.intro}
+        {!live && <span className="text-ash-600"> · Coming soon</span>}
+      </p>
+
+      <div className="mt-8">
+        {live ? (
+          <StarBorder
+            onClick={() => mode.to && void navigate(mode.to)}
+            onPointerEnter={() => setArmed(true)}
+            onPointerLeave={() => setArmed(false)}
+            onFocus={() => setArmed(true)}
+            onBlur={() => setArmed(false)}
+            radius={999}
+            color={mode.colors[1]}
+            backgroundColor="#0f0f10"
+            textColor="#f5f5f4"
+            className={`px-8 py-3 text-sm font-medium tracking-wide ${focusRing}`}
+          >
+            Start interview
+          </StarBorder>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="cursor-not-allowed rounded-full px-8 py-3 text-sm font-medium tracking-wide text-ash-600 ring-1 ring-inset ring-white/[0.06]"
+          >
+            Start interview
+          </button>
+        )}
+      </div>
     </section>
   );
 }

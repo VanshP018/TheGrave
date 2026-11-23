@@ -141,23 +141,27 @@ export function LeaderboardPage() {
   return (
     <AppShell>
       <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
-        <div className="flex flex-wrap items-end justify-between gap-6">
+        {/* Two fixed columns: the description changes length with the filters (one short school name vs a
+            sentence), so in a wrapping flex row it pushed the toggles around. Here they stay put. */}
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <PageHeader
             eyebrow={`${campus ? 'Campus' : 'Global'} · ${byRating ? 'Rating' : 'Problems'}`}
             title="Leaderboard"
           >
-            {campus ? (
-              <span className="inline-flex h-5 items-center gap-2">
-                <GraduationCapIcon className="h-4 w-4 text-ash-400" />
-                {data?.institution ?? 'Your school or college'}
-              </span>
-            ) : byRating ? (
-              'Players appear after a few rated games. A “?” marks a provisional rating.'
-            ) : (
-              'Points for problems solved: 1 per easy, 3 per medium, 5 per hard. DSA and programming count together.'
-            )}
+            <span className="block min-h-10">
+              {campus ? (
+                <span className="inline-flex h-5 items-center gap-2">
+                  <GraduationCapIcon className="h-4 w-4 text-ash-400" />
+                  {data?.institution ?? 'Your school or college'}
+                </span>
+              ) : byRating ? (
+                'Players appear after a few rated games. A “?” marks a provisional rating.'
+              ) : (
+                'Points for problems solved: 1 per easy, 3 per medium, 5 per hard. DSA and programming count together.'
+              )}
+            </span>
           </PageHeader>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
             <Segmented<Metric>
               label="Leaderboard type"
               value={metric}

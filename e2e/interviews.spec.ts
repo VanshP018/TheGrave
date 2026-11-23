@@ -23,9 +23,7 @@ test('the Interviews link sits in the nav and opens the form', async ({ page }) 
   const link = nav.getByRole('link', { name: 'Interviews' });
   await link.click();
   await expect(page).toHaveURL(/\/interviews$/);
-  await expect(
-    page.getByRole('heading', { name: 'Practise with your AI interviewer' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Interview Room' })).toBeVisible();
   // the "new" shimmer stops once you are on the page, like the other links' active state
   await expect(link).not.toHaveClass(/nav-wave/);
 });
