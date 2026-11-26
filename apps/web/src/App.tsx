@@ -9,6 +9,7 @@ import {
 import { refreshSession } from './lib/api';
 import { HomePage } from './pages/HomePage';
 import { GithubInterviewPage } from './pages/GithubInterviewPage';
+import { DsaInterviewPage } from './pages/DsaInterviewPage';
 import { InterviewsHubPage } from './pages/InterviewsHubPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { LoginPage } from './pages/LoginPage';
@@ -19,6 +20,7 @@ import { RegisterPage } from './pages/RegisterPage';
 // Monaco is large: only load it when a battle opens.
 const BattlePage = lazy(() => import('./pages/BattlePage'));
 const InterviewDetailPage = lazy(() => import('./pages/InterviewDetailPage'));
+const DsaLiveInterviewPage = lazy(() => import('./pages/DsaLiveInterviewPage'));
 const GithubLiveInterviewPage = lazy(() => import('./pages/GithubLiveInterviewPage'));
 const PracticePage = lazy(() => import('./pages/PracticePage'));
 const ProjectPage = lazy(() => import('./pages/ProjectPage'));
@@ -60,6 +62,15 @@ export default function App() {
         />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/interviews" element={<InterviewsHubPage />} />
+        <Route path="/interviews/dsa" element={<DsaInterviewPage />} />
+        <Route
+          path="/interviews/dsa/live/:id"
+          element={
+            <Suspense fallback={<FullScreenMessage>Opening the interview room…</FullScreenMessage>}>
+              <DsaLiveInterviewPage />
+            </Suspense>
+          }
+        />
         <Route path="/interviews/github" element={<GithubInterviewPage />} />
         <Route
           path="/interviews/github/live/:id"

@@ -1,6 +1,6 @@
 import { INTERVIEW_ERROR_MESSAGES, type InterviewErrorCode } from '@thegrave/shared';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { AppShell } from '../components/AppShell';
 import { GreenRoom } from '../components/interviews/room/GreenRoom';
 import { LiveRoom } from '../components/interviews/room/LiveRoom';
@@ -61,6 +61,9 @@ export default function GithubLiveInterviewPage() {
       </Message>
     );
   }
+
+  // A DSA interview that was opened through a GitHub link.
+  if (session.kind === 'DSA') return <Navigate to={`/interviews/dsa/live/${session.id}`} replace />;
 
   if (session.status === 'FAILED')
     return (

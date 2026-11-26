@@ -16,6 +16,7 @@ const MODES: ConsoleMode[] = [
     colors: ['#34d399', '#a7f3d0', '#047857'],
     title: 'DSA Interview',
     intro: 'A timed coding round, reasoned out loud.',
+    to: '/interviews/dsa',
   },
   {
     id: 'system-design',
