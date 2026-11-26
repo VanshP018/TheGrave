@@ -18,6 +18,16 @@ export interface ChatRequest {
   maxCompletionTokens: number;
 }
 
+/** A streamed, plain-text chat (the live room): no response format, text arrives as it is generated. */
+export interface StreamChatRequest {
+  model: string;
+  messages: ChatMessage[];
+  reasoningEffort?: 'low' | 'medium' | 'high';
+  maxCompletionTokens: number;
+}
+
+export type StreamEvent = { type: 'text'; text: string } | { type: 'usage'; usage: LlmUsage };
+
 export interface LlmUsage {
   model: string;
   inputTokens: number;

@@ -7,6 +7,7 @@ import { createJudgeWorker } from '../../src/judge/worker.js';
 import { resolveBudget } from '../../src/interviews/budget.js';
 import { InterviewError } from '../../src/interviews/errors.js';
 import { FakeInterviewLlm } from '../../src/interviews/fake-llm.js';
+import { FakeRoomInterviewer } from '../../src/interviews/room/fake-interviewer.js';
 import { MemoryRepoSource, type RepoSource } from '../../src/interviews/source.js';
 import { createInterviewWorker } from '../../src/interviews/worker.js';
 import { attachRealtime } from '../../src/realtime/index.js';
@@ -14,8 +15,6 @@ import { WorkspaceExecutor } from '../../src/workspace/executor.js';
 import { createWorkspaceWorker } from '../../src/workspace/worker.js';
 import { docsOnly, expressApi } from '../fixtures/interview-repos.js';
 
-const app = await buildApp();
-attachRealtime(app);
 const judge = createJudgeWorker(new DockerExecutor({ image: config.JUDGE_IMAGE }), {
   concurrency: 4,
 });
@@ -41,6 +40,8 @@ function pick(meta?: { owner: string; repo: string }): MemoryRepoSource {
   const repo = meta ? fixtureRepos[`${meta.owner}/${meta.repo}`.toLowerCase()] : undefined;
   return repo ?? fixtureRepos['grave-fixtures/express-api']!;
 }
+const app = await buildApp({ interviewSource, roomInterviewer: new FakeRoomInterviewer() });
+attachRealtime(app);
 const interviewBudget = resolveBudget(config);
 const interviews = createInterviewWorker(
   { source: interviewSource, llm: new FakeInterviewLlm(interviewBudget), budget: interviewBudget },

@@ -113,7 +113,9 @@ export async function problemRoutes(app: FastifyInstance) {
       include: { problem: { select: { slug: true } } },
     });
     // 404 (not 403) for other users' submissions, so ids can't be probed.
-    if (!s || s.userId !== req.auth!.userId) return reply.code(404).send(notFound);
+    // Interview attempts are served only by the interview routes: their verdicts stay hidden until the report.
+    if (!s || s.userId !== req.auth!.userId || s.kind.startsWith('INTERVIEW_'))
+      return reply.code(404).send(notFound);
     const body: SubmissionView = {
       id: s.id,
       problemSlug: s.problem.slug,

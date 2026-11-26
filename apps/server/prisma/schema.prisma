@@ -8,40 +8,41 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  username     String   @unique
-  email        String   @unique
-  passwordHash String
+  id              String    @id @default(uuid(7)) @db.Uuid
+  username        String    @unique
+  email           String    @unique
+  passwordHash    String
   // School / college, asked at registration (decision.md D-076). Null for accounts that predate it.
   institution     String?
   emailVerifiedAt DateTime?
   // Glicko-2 rating state (see decision.md D-010)
-  rating       Float    @default(1500)
-  ratingDev    Float    @default(350)
-  volatility   Float    @default(0.06)
+  rating          Float     @default(1500)
+  ratingDev       Float     @default(350)
+  volatility      Float     @default(0.06)
   // ratingDev is exact as of this instant; idle inflation since then is applied lazily (decision.md D-047)
-  rdUpdatedAt  DateTime @default(now())
-  ratedGames   Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  rdUpdatedAt     DateTime  @default(now())
+  ratedGames      Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  refreshTokens RefreshToken[]
-  submissions   Submission[]
-  matches       MatchPlayer[]
-  seenProblems  SeenProblem[]
-  projectRuns   ProjectRun[]
+  refreshTokens     RefreshToken[]
+  submissions       Submission[]
+  matches           MatchPlayer[]
+  seenProblems      SeenProblem[]
+  projectRuns       ProjectRun[]
   interviewAnalyses InterviewAnalysis[]
+  interviewSessions InterviewSession[]
   // Public profile (decision.md D-071)
-  bio             String?
+  bio               String?
   // { github?, linkedin?, x?, website? }: https URLs, validated on write
-  links           Json?
+  links             Json?
   // Set when an avatar is uploaded; doubles as the cache-buster in its URL
-  avatarUpdatedAt DateTime?
-  avatar          Avatar?
-  ratingHistory RatingHistory[]
+  avatarUpdatedAt   DateTime?
+  avatar            Avatar?
+  ratingHistory     RatingHistory[]
   // Practice bots (apps/server/src/bots): fixed rating, no login, never ranked or searchable. They fill in
   // when few players are online so nobody waits long for a match.
-  isBot           Boolean  @default(false)
+  isBot             Boolean             @default(false)
 
   @@index([ratedGames, rating])
 }
@@ -85,6 +86,8 @@ enum Verdict {
 enum SubmissionKind {
   RUN // sample tests only, full I/O shown to the user
   SUBMIT // every test; hidden test I/O is never exposed
+  INTERVIEW_RUN // DSA interview: the candidate's own stdin, output only, no verdict
+  INTERVIEW_SUBMIT // DSA interview: every test, the verdict is withheld until the report
 }
 
 enum SubmissionStatus {
@@ -109,10 +112,11 @@ model Problem {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
-  testCases   TestCase[]
-  submissions Submission[]
-  matches     Match[]
-  seenBy      SeenProblem[]
+  testCases         TestCase[]
+  submissions       Submission[]
+  matches           Match[]
+  seenBy            SeenProblem[]
+  interviewSessions InterviewSession[]
 
   @@index([difficulty])
 }
@@ -130,27 +134,30 @@ model TestCase {
 }
 
 model Submission {
-  id            String           @id @default(uuid(7)) @db.Uuid
-  userId        String           @db.Uuid
-  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  problemId     String           @db.Uuid
-  problem       Problem          @relation(fields: [problemId], references: [id], onDelete: Cascade)
-  kind          SubmissionKind
-  language      Language
-  code          String
-  status        SubmissionStatus @default(QUEUED)
-  verdict       Verdict?
-  testsPassed   Int?
-  testsTotal    Int?
-  maxTimeMs     Int?
-  compileOutput String?
+  id               String            @id @default(uuid(7)) @db.Uuid
+  userId           String            @db.Uuid
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problemId        String            @db.Uuid
+  problem          Problem           @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  kind             SubmissionKind
+  language         Language
+  code             String
+  status           SubmissionStatus  @default(QUEUED)
+  verdict          Verdict?
+  testsPassed      Int?
+  testsTotal       Int?
+  maxTimeMs        Int?
+  compileOutput    String?
+  // INTERVIEW_RUN only: the candidate's own input
+  stdin            String?
   // Per-test results; for RUN also truncated stdout/stderr (see TestResultView in @thegrave/shared)
-  results       Json?
+  results          Json?
   // Set for submissions made inside a battle
-  matchId       String?          @db.Uuid
-  match         Match?           @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  createdAt     DateTime         @default(now())
-  finishedAt    DateTime?
+  matchId          String?           @db.Uuid
+  match            Match?            @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  createdAt        DateTime          @default(now())
+  finishedAt       DateTime?
+  interviewSession InterviewSession?
 
   @@index([userId, createdAt])
   @@index([problemId])
@@ -270,22 +277,22 @@ enum ProjectLanguage {
 }
 
 model Project {
-  id          String          @id @default(uuid(7)) @db.Uuid
-  slug        String          @unique
-  title       String
-  difficulty  Difficulty
-  language    ProjectLanguage
-  summary     String
-  statement   String // markdown
-  tags        String[]        @default([])
+  id              String          @id @default(uuid(7)) @db.Uuid
+  slug            String          @unique
+  title           String
+  difficulty      Difficulty
+  language        ProjectLanguage
+  summary         String
+  statement       String // markdown
+  tags            String[]        @default([])
   // Starter codebase { path: content }, sent to the player
-  files       Json
+  files           Json
   // Grading tests { path: content } under __grave__/, never sent to the client
-  hiddenTests Json
+  hiddenTests     Json
   // Size of the hidden suite: a SUBMIT is solved only if this many tests passed
   hiddenTestCount Int
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   runs    ProjectRun[]
   matches Match[]
@@ -376,20 +383,20 @@ enum InterviewCategory {
 
 // Interview prep from a public GitHub repo (plan.md). One row per request; questions hang off it.
 model InterviewAnalysis {
-  id              String            @id @default(uuid(7)) @db.Uuid
-  userId          String            @db.Uuid
-  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String          @id @default(uuid(7)) @db.Uuid
+  userId          String          @db.Uuid
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Canonical, lower-cased for cache keys; display casing comes from GitHub's metadata
   repoOwner       String
   repoName        String
   // Branch from a /tree/<ref> URL; null = default branch
   ref             String?
   commitSha       String?
-  requestedLevel  InterviewLevel    @default(AUTO)
+  requestedLevel  InterviewLevel  @default(AUTO)
   // Triage's estimate; the level used is requestedLevel unless AUTO
   apparentLevel   InterviewLevel?
-  status          InterviewStatus   @default(QUEUED)
-  stage           InterviewStage    @default(QUEUED)
+  status          InterviewStatus @default(QUEUED)
+  stage           InterviewStage  @default(QUEUED)
   // { detail: string, waitingUntil: ISO string | null } shown under the active step; paths and counts only.
   // waitingUntil is set while the job waits for Groq rate-limit capacity (UI countdown)
   progress        Json?
@@ -398,23 +405,24 @@ model InterviewAnalysis {
   // `${owner}/${repo}@${sha}#${level}#v${PIPELINE_VERSION}`; set once the SHA is known
   cacheKey        String?
   // Copied from an earlier analysis with the same cacheKey (no LLM spend)
-  cachedFromId    String?           @db.Uuid
+  cachedFromId    String?         @db.Uuid
   // True once the writer stage started: only charged analyses count toward the daily quota
-  charged         Boolean           @default(false)
+  charged         Boolean         @default(false)
   errorCode       String?
   // Sums over all Groq calls: usage.prompt_tokens, completion_tokens, prompt_tokens_details.cached_tokens
-  inputTokens     Int               @default(0)
-  outputTokens    Int               @default(0)
-  cacheReadTokens Int               @default(0)
-  costMicroUsd    Int               @default(0)
+  inputTokens     Int             @default(0)
+  outputTokens    Int             @default(0)
+  cacheReadTokens Int             @default(0)
+  costMicroUsd    Int             @default(0)
   // { stageMs: {...}, filesInTree, candidates, packed, shards, llmCalls, rateLimitWaitMs, generated,
   //   rejected: { reason: count } }
   metrics         Json?
-  createdAt       DateTime          @default(now())
+  createdAt       DateTime        @default(now())
   startedAt       DateTime?
   finishedAt      DateTime?
 
   questions InterviewQuestion[]
+  sessions  InterviewSession[]
 
   @@index([userId, createdAt])
   @@index([cacheKey, status])
@@ -426,14 +434,137 @@ model InterviewQuestion {
   analysis     InterviewAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
   position     Int
   category     InterviewCategory
-  difficulty   Difficulty        // existing enum: EASY | MEDIUM | HARD
+  difficulty   Difficulty // existing enum: EASY | MEDIUM | HARD
   question     String
   whyAsked     String
   // [{ path, startLine, endLine, snippet }]: snippet is the server's copy of the real lines, never the model's
   evidence     Json
-  strongAnswer Json              // string[]
-  followUps    Json              // string[]
-  redFlags     Json              // string[]
+  strongAnswer Json // string[]
+  followUps    Json // string[]
+  redFlags     Json // string[]
 
   @@unique([analysisId, position])
+}
+
+// The live voice interview ("The Interview Room"). GITHUB is the only kind so far; the column exists so later modes
+// need no migration.
+enum InterviewKind {
+  GITHUB
+  DSA
+}
+
+enum InterviewSessionStatus {
+  PREPARING // the analysis it is built on is still running
+  READY
+  LIVE
+  ENDED
+  DEBRIEFING
+  DONE
+  FAILED
+}
+
+enum InterviewPhase {
+  INTRO
+  WALKTHROUGH
+  DEEP_DIVE
+  TRADEOFFS
+  QUALITY
+  CANDIDATE_QUESTIONS
+  WRAP_UP
+  // DSA interview
+  PROBLEM
+  APPROACH
+  CODING
+  TESTING
+  COMPLEXITY
+}
+
+enum InterviewTurnRole {
+  INTERVIEWER
+  CANDIDATE
+}
+
+model InterviewSession {
+  id              String                 @id @default(uuid(7)) @db.Uuid
+  userId          String                 @db.Uuid
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind            InterviewKind          @default(GITHUB)
+  // GITHUB sessions only (null for DSA)
+  analysisId      String?                @db.Uuid
+  analysis        InterviewAnalysis?     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  // Snapshot, so the tree and file cache key never depends on the analysis row changing
+  repoOwner       String?
+  repoName        String?
+  // Copied from the analysis once it is DONE; every file the room reads is pinned to this commit
+  commitSha       String?
+  level           InterviewLevel
+  status          InterviewSessionStatus @default(PREPARING)
+  phase           InterviewPhase         @default(INTRO)
+  durationSec     Int                    @default(1500)
+  // [{ id: 'a1', topic, question, category, followUps[], strongAnswer[], redFlags[],
+  //    evidence: [{ path, startLine, endLine }], state: 'pending'|'active'|'done', followUpsUsed }]
+  agenda          Json?
+  agendaIndex     Int                    @default(0)
+  // 'speech' | 'whisper' | 'text' (last used)
+  inputMode       String?
+  turnCount       Int                    @default(0)
+  inputTokens     Int                    @default(0)
+  outputTokens    Int                    @default(0)
+  cacheReadTokens Int                    @default(0)
+  costMicroUsd    Int                    @default(0)
+  audioSeconds    Int                    @default(0)
+  // { rejectedActions, showActions, bargeIns, ttfbMs: number[] (last 20) }
+  metrics         Json?
+  debrief         Json?
+  errorCode       String?
+  // DSA sessions only
+  problemId       String?                @db.Uuid
+  problem         Problem?               @relation(fields: [problemId], references: [id], onDelete: SetNull)
+  language        Language?
+  // Latest editor contents, saved with every turn and Run (capped at 64 KB)
+  code            String?
+  // The single graded submission; @unique is the "submit once" guarantee
+  submissionId    String?                @unique @db.Uuid
+  submission      Submission?            @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  runCount        Int                    @default(0)
+  // { tabHidden, largePastes, editorUnlockedAt, firstRunAt }
+  signals         Json?
+  reportEmailedAt DateTime?
+  createdAt       DateTime               @default(now())
+  // First 'start' turn; the timer's origin
+  startedAt       DateTime?
+  endedAt         DateTime?
+  turns           InterviewTurn[]
+
+  @@index([userId, createdAt])
+  @@index([analysisId])
+  @@index([userId, kind, createdAt])
+}
+
+model InterviewTurn {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  sessionId    String            @db.Uuid
+  session      InterviewSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  position     Int
+  role         InterviewTurnRole
+  phase        InterviewPhase
+  agendaId     String?
+  // Spoken text with tags stripped (the candidate's transcript for their turns)
+  text         String
+  // Interviewer only: the model output with tags, fed back as history
+  raw          String?
+  // The <note> about the preceding candidate answer
+  note         String?
+  // ShowFileAction[]
+  actions      Json              @default("[]")
+  interrupted  Boolean           @default(false)
+  // Candidate turns: idempotency key
+  clientTurnId String?           @db.Uuid
+  inputMode    String?
+  // DSA candidate turns: the editor as it was when the turn was sent
+  codeSnapshot String?
+  createdAt    DateTime          @default(now())
+
+  @@unique([sessionId, position])
+  @@unique([sessionId, clientTurnId])
 }

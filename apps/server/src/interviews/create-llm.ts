@@ -5,6 +5,8 @@ import { FakeInterviewLlm } from './fake-llm.js';
 import { interviewGroqKey } from './enabled.js';
 import { GroqClient } from './groq-client.js';
 import { GroqInterviewLlm } from './groq-llm.js';
+import { FakeRoomInterviewer } from './room/fake-interviewer.js';
+import { GroqRoomInterviewer, type RoomInterviewer } from './room/interviewer.js';
 import type { InterviewLlm, InterviewLogger } from './llm.js';
 import { GroqLimiter } from './rate-limit.js';
 
@@ -51,4 +53,26 @@ export function createInterviewLlm(
     jsonMode: env.INTERVIEW_JSON_MODE,
     log,
   });
+}
+
+/** The live room's interviewer: Groq streaming, the deterministic fake for INTERVIEW_MODEL=fake, null if no key. */
+export function createRoomInterviewer(
+  env: LlmEnv,
+  budget: TierBudget,
+  log?: InterviewLogger,
+): RoomInterviewer | null {
+  if (env.INTERVIEW_MODEL === 'fake') return new FakeRoomInterviewer();
+  const apiKey = interviewGroqKey(env);
+  if (!apiKey) return null;
+  const client = new GroqClient({
+    apiKey,
+    baseUrl: env.GROQ_BASE_URL,
+    limiter: new GroqLimiter(redis, {
+      tpm: budget.tpmBudget,
+      rpm: budget.rpmBudget,
+      dailyTokens: budget.dailyTokens,
+    }),
+    log,
+  });
+  return new GroqRoomInterviewer(client, budget, log);
 }

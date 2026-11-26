@@ -14,6 +14,10 @@ import { problemRoutes } from './modules/problems/routes.js';
 import type { TierBudget } from './interviews/budget.js';
 import type { HintModel } from './hints/model.js';
 import { interviewRoutes } from './modules/interviews/routes.js';
+import { dsaRoutes } from './modules/interviews/dsa-routes.js';
+import { sessionRoutes } from './modules/interviews/session-routes.js';
+import type { RepoSource } from './interviews/source.js';
+import type { RoomInterviewer } from './interviews/room/interviewer.js';
 import { projectRoutes } from './modules/projects/routes.js';
 import { profileRoutes } from './modules/users/routes.js';
 import authenticate from './plugins/authenticate.js';
@@ -25,6 +29,10 @@ export async function buildApp(
     interviewsEnabled?: boolean;
     /** Tests: override the tier budget (daily limit, queue cap). */
     interviewBudget?: TierBudget;
+    /** Tests: where the live room reads repository files from (default: public GitHub). */
+    interviewSource?: RepoSource;
+    /** Tests: the live room's interviewer (default: Groq; null = not set up). */
+    roomInterviewer?: RoomInterviewer | null;
   } = {},
 ) {
   const app = Fastify({
@@ -100,6 +108,14 @@ export async function buildApp(
     enabled: opts.interviewsEnabled,
     budget: opts.interviewBudget,
   });
+  await app.register(sessionRoutes, {
+    prefix: '/api',
+    enabled: opts.interviewsEnabled,
+    budget: opts.interviewBudget,
+    source: opts.interviewSource,
+    interviewer: opts.roomInterviewer,
+  });
+  await app.register(dsaRoutes, { prefix: '/api' });
   await app.register(profileRoutes, { prefix: '/api' });
 
   return app;

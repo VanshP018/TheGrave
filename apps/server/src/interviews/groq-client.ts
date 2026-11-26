@@ -5,7 +5,11 @@ import type {
   ChatResult,
   InterviewLogger,
   LlmClient,
+  LlmUsage,
+  StreamChatRequest,
+  StreamEvent,
 } from './llm.js';
+import { estimateTokens } from './pack.js';
 import { GroqLimiter, parseGroqDuration, type Reservation } from './rate-limit.js';
 
 /** An HTTP error from Groq that the stage layer may still handle (a 400 for JSON the model failed to produce). */
@@ -85,6 +89,29 @@ function parseErrorBody(text: string): ErrorBody {
   }
 }
 
+interface StreamUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number };
+  completion_tokens_details?: { reasoning_tokens?: number };
+}
+
+interface StreamChunk {
+  choices?: { delta?: { content?: string | null } }[];
+  usage?: StreamUsage;
+  x_groq?: { usage?: StreamUsage };
+}
+
+function usageOf(model: string, u: StreamUsage): LlmUsage {
+  return {
+    model,
+    inputTokens: u.prompt_tokens ?? 0,
+    outputTokens: u.completion_tokens ?? 0,
+    cachedInputTokens: u.prompt_tokens_details?.cached_tokens ?? 0,
+    reasoningTokens: u.completion_tokens_details?.reasoning_tokens ?? null,
+  };
+}
+
 function numHeader(h: Headers, name: string): number | undefined {
   const v = h.get(name);
   if (v === null) return undefined;
@@ -108,6 +135,19 @@ export class GroqClient implements LlmClient {
     this.now = o.now ?? Date.now;
     this.sleep = o.sleep ?? abortableSleep;
     this.random = o.random ?? Math.random;
+  }
+
+  /** The streamed request body for the live room: plain text, so no response_format. */
+  buildStreamBody(req: StreamChatRequest): Record<string, unknown> {
+    return {
+      model: req.model,
+      messages: req.messages,
+      ...(req.reasoningEffort
+        ? { reasoning_effort: req.reasoningEffort, include_reasoning: false }
+        : {}),
+      max_completion_tokens: req.maxCompletionTokens,
+      stream: true,
+    };
   }
 
   /** The request body. No reasoning_format, tools, streaming or temperature, ever (plan.md 6.6). */
@@ -270,6 +310,179 @@ export class GroqClient implements LlmClient {
       log?.warn({ model: req.model, status, message: err.message }, 'groq_request_rejected');
       throw new InterviewError('AI_UNAVAILABLE');
     }
+  }
+
+  /**
+   * Streamed chat for the live room (a deliberate exception to "never stream", plan.md 6.6, which covered the
+   * structured analysis stages). Rate limiting, header sync and 429/5xx retries work as in `chat`, but only until
+   * the first byte: once Groq answers 200 the text is already on its way to the user, so a later failure is thrown
+   * (AI_UNAVAILABLE) after the text so far has been yielded. The reservation is settled to the real usage on
+   * finish, failure and abort; a final `usage` event is always yielded unless the consumer stopped early.
+   */
+  async *chatStream(req: StreamChatRequest, opts: ChatCallOptions): AsyncGenerator<StreamEvent> {
+    const { limiter, log } = this.o;
+    const exhausted = await limiter.exhaustedUntil(req.model);
+    if (exhausted !== null && exhausted > this.now()) throw new InterviewError('AI_CAPACITY');
+
+    const body = JSON.stringify(this.buildStreamBody(req));
+    let tries429 = 0;
+    let triesServer = 0;
+    let res: Response;
+    let reservation: Reservation;
+    const started = this.now();
+
+    for (;;) {
+      if (opts.signal.aborted) throw new InterviewError('TIMEOUT');
+      reservation = await this.reserve(req.model, opts);
+      try {
+        res = await this.fetchFn(`${this.o.baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${this.o.apiKey}` },
+          body,
+          signal: AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeoutMs)]),
+        });
+      } catch (err) {
+        await limiter.settle(reservation, 0);
+        if (opts.signal.aborted) throw new InterviewError('TIMEOUT');
+        if ((err as Error).name === 'TimeoutError')
+          throw new InterviewError('AI_UNAVAILABLE', undefined, { retryable: true });
+        log?.warn({ model: req.model, err: String(err) }, 'groq_network_error');
+        await this.backoffServer(++triesServer, opts);
+        continue;
+      }
+
+      const rl = this.readRateLimit(res.headers);
+      await this.syncHeaders(req.model, rl, res.headers, opts.reserveTokens);
+      if (res.ok && res.body) break;
+
+      const text = await res.text().catch(() => '');
+      const err = parseErrorBody(text);
+      if (res.status === 429) {
+        // the reservation stays counted: Groq may already have charged it
+        const retryAfter = numHeader(res.headers, 'retry-after');
+        const retryAfterMs = retryAfter === undefined ? null : Math.ceil(retryAfter * 1000);
+        const daily = /per day|\bTPD\b|\bRPD\b/i.test(err.message);
+        if ((retryAfterMs !== null && retryAfterMs > LONG_WAIT_MS) || daily) {
+          const wait = retryAfterMs ?? DAY_MS - (this.now() % DAY_MS);
+          await limiter.markExhausted(req.model, wait);
+          log?.warn({ model: req.model, waitMs: wait }, 'groq_daily_limit');
+          throw new InterviewError('AI_CAPACITY');
+        }
+        const wait =
+          (retryAfterMs ??
+            parseGroqDuration(res.headers.get('x-ratelimit-reset-tokens')) ??
+            2000 * 2 ** tries429) + Math.floor(this.random() * 1000);
+        tries429++;
+        if (
+          (retryAfterMs !== null && retryAfterMs > SHORT_WAIT_MS) ||
+          tries429 >= MAX_429_TRIES ||
+          (opts.deadline !== undefined && this.now() + wait + opts.timeoutMs > opts.deadline)
+        )
+          throw new InterviewError('AI_BUSY', undefined, {
+            retryable: true,
+            retryAt: new Date(this.now() + wait),
+          });
+        await limiter.pause(req.model, this.now() + wait);
+        continue;
+      }
+      await limiter.settle(reservation, 0);
+      if (res.status === 413) {
+        log?.warn({ model: req.model, estimate: opts.reserveTokens }, 'budget_misconfigured');
+        throw new InterviewError('AI_UNAVAILABLE');
+      }
+      if (res.status === 498 || res.status >= 500 || (res.ok && !res.body)) {
+        await this.backoffServer(++triesServer, opts);
+        continue;
+      }
+      log?.warn(
+        { model: req.model, status: res.status, message: err.message },
+        'groq_request_rejected',
+      );
+      throw new InterviewError('AI_UNAVAILABLE');
+    }
+
+    // First byte received: from here on, text is yielded as it arrives and a failure ends the stream.
+    const promptEstimate = Math.max(0, opts.reserveTokens - req.maxCompletionTokens);
+    let generated = '';
+    let usage: LlmUsage | null = null;
+    let settled = false;
+    const estimated = (): LlmUsage => ({
+      model: req.model,
+      inputTokens: promptEstimate,
+      outputTokens: estimateTokens(generated),
+      cachedInputTokens: 0,
+      reasoningTokens: null,
+    });
+    const settle = async (u: LlmUsage) => {
+      if (settled) return;
+      settled = true;
+      await limiter.settle(reservation, u.inputTokens - u.cachedInputTokens + u.outputTokens);
+    };
+
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    let finished = false;
+    try {
+      while (!finished) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pending += decoder.decode(value, { stream: true });
+        for (;;) {
+          const nl = pending.indexOf('\n');
+          if (nl === -1) break;
+          const line = pending.slice(0, nl).trim();
+          pending = pending.slice(nl + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') {
+            finished = true;
+            break;
+          }
+          let chunk: StreamChunk;
+          try {
+            chunk = JSON.parse(payload) as StreamChunk;
+          } catch {
+            continue;
+          }
+          const u = chunk.x_groq?.usage ?? chunk.usage;
+          if (u) usage = usageOf(req.model, u);
+          const text = chunk.choices?.[0]?.delta?.content;
+          if (text) {
+            generated += text;
+            yield { type: 'text', text };
+          }
+        }
+      }
+    } catch (err) {
+      const partial = estimated();
+      await settle(partial);
+      log?.warn(
+        { model: req.model, err: String(err), chars: generated.length },
+        'groq_stream_failed',
+      );
+      yield { type: 'usage', usage: partial };
+      if (opts.signal.aborted) throw new InterviewError('TIMEOUT');
+      throw new InterviewError('AI_UNAVAILABLE');
+    } finally {
+      // Also runs when the consumer stops early (client left): the reservation must not stay inflated.
+      await settle(usage ?? estimated());
+      await reader.cancel().catch(() => undefined);
+    }
+
+    const final = usage ?? estimated();
+    log?.info(
+      {
+        model: req.model,
+        estimate: opts.reserveTokens,
+        promptTokens: final.inputTokens,
+        cachedTokens: final.cachedInputTokens,
+        completionTokens: final.outputTokens,
+        ms: this.now() - started,
+      },
+      'groq_stream',
+    );
+    yield { type: 'usage', usage: final };
   }
 
   private async backoffServer(tries: number, opts: ChatCallOptions): Promise<void> {

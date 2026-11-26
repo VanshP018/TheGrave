@@ -37,6 +37,22 @@ export interface TierBudget {
   dailyLimit: number;
   queueMax: number;
   jobTimeoutMs: number;
+  // The live interview room (spoken, streamed turns)
+  roomModel: string;
+  roomEffort: Effort;
+  /** Largest turn request: prompt estimate (roomMaxIn) plus its completion cap (roomMaxOut). */
+  roomMaxIn: number;
+  roomMaxOut: number;
+  roomIndexTokens: number;
+  roomPinnedTokens: number;
+  roomHistoryTokens: number;
+  roomTurnFileTokens: number;
+  /** Live sessions one user may start per rolling day. */
+  roomDailyLimit: number;
+  /** Input tokens (cached included) one session may spend before it is wrapped up. */
+  roomSessionTokens: number;
+  roomTurnTimeoutMs: number;
+  roomAgendaItems: number;
 }
 
 /** Tokens a writer request spends on the system prompt, profile and task block on top of the shard. */
@@ -71,6 +87,18 @@ export const TIER_PROFILES: Record<GroqTier, TierBudget> = {
     dailyLimit: 3,
     queueMax: 100,
     jobTimeoutMs: 300_000,
+    roomModel: 'openai/gpt-oss-120b',
+    roomEffort: 'low',
+    roomMaxIn: 20_000,
+    roomMaxOut: 1000,
+    roomIndexTokens: 1500,
+    roomPinnedTokens: 4500,
+    roomHistoryTokens: 4000,
+    roomTurnFileTokens: 5000,
+    roomDailyLimit: 3,
+    roomSessionTokens: 600_000,
+    roomTurnTimeoutMs: 45_000,
+    roomAgendaItems: 5,
   },
   free: {
     tier: 'free',
@@ -100,6 +128,18 @@ export const TIER_PROFILES: Record<GroqTier, TierBudget> = {
     dailyLimit: 1,
     queueMax: 10,
     jobTimeoutMs: 900_000,
+    roomModel: 'openai/gpt-oss-120b',
+    roomEffort: 'low',
+    roomMaxIn: 5600,
+    roomMaxOut: 700,
+    roomIndexTokens: 500,
+    roomPinnedTokens: 0,
+    roomHistoryTokens: 1200,
+    roomTurnFileTokens: 1500,
+    roomDailyLimit: 1,
+    roomSessionTokens: 60_000,
+    roomTurnTimeoutMs: 45_000,
+    roomAgendaItems: 3,
   },
 };
 
@@ -114,7 +154,8 @@ type BudgetEnv = Pick<
   | 'INTERVIEW_TPM_BUDGET'
   | 'INTERVIEW_DAILY_TOKENS'
   | 'INTERVIEW_JOB_TIMEOUT_MS'
->;
+> &
+  Partial<Pick<Config, 'INTERVIEW_ROOM_MODEL'>>;
 
 /**
  * The tier profile with any env overrides applied. Throws on a combination whose largest request cannot fit
@@ -130,6 +171,7 @@ export function resolveBudget(env: BudgetEnv): TierBudget {
   if (env.INTERVIEW_TPM_BUDGET !== undefined) b.tpmBudget = env.INTERVIEW_TPM_BUDGET;
   if (env.INTERVIEW_DAILY_TOKENS !== undefined) b.dailyTokens = env.INTERVIEW_DAILY_TOKENS;
   if (env.INTERVIEW_JOB_TIMEOUT_MS !== undefined) b.jobTimeoutMs = env.INTERVIEW_JOB_TIMEOUT_MS;
+  if (env.INTERVIEW_ROOM_MODEL !== undefined) b.roomModel = env.INTERVIEW_ROOM_MODEL;
   if (env.INTERVIEW_CONTEXT_TOKENS !== undefined) {
     b.contextTokens = env.INTERVIEW_CONTEXT_TOKENS;
     // One shard holds the whole pack on the developer tier; free shards stay at their fixed size.
@@ -137,6 +179,7 @@ export function resolveBudget(env: BudgetEnv): TierBudget {
   }
 
   const requests: [string, number][] = [
+    ['room turn', b.roomMaxIn + b.roomMaxOut],
     ['writer', b.shardTokens + REQUEST_OVERHEAD_TOKENS + b.writerMaxOut],
     ['triage', b.triageMaxIn + b.triageMaxOut],
     ['critique', b.critiqueMaxIn + b.critiqueMaxOut],

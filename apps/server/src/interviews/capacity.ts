@@ -5,6 +5,9 @@ import type { TierBudget } from './budget.js';
 export const ANALYSIS_DAILY_TOKENS = 28_000;
 const DAY_MS = 86_400_000;
 
+/** Rough tokens one live interview spends on the room model's daily budget (spec 4). */
+export const ROOM_SESSION_DAILY_TOKENS = 250_000;
+
 export type Capacity = { available: true } | { available: false; retryAt: Date };
 
 const dayStamp = (at: number) => new Date(at).toISOString().slice(0, 10).replaceAll('-', '');
@@ -30,6 +33,8 @@ export interface CapacityEnv {
   models: string[];
   /** 0 = no cap. */
   dailyBudgetUsd: number;
+  /** Tokens of the daily budget the new work needs; default: one analysis. The live room asks for a session's worth. */
+  headroomTokens?: number;
   now?: () => number;
 }
 
@@ -56,7 +61,7 @@ export async function checkCapacity(env: CapacityEnv): Promise<Capacity> {
     blocked.push(nextMidnight(now));
   if (
     env.budget.dailyTokens > 0 &&
-    Number(used ?? 0) + ANALYSIS_DAILY_TOKENS > env.budget.dailyTokens
+    Number(used ?? 0) + (env.headroomTokens ?? ANALYSIS_DAILY_TOKENS) > env.budget.dailyTokens
   )
     blocked.push(nextMidnight(now));
   if (blocked.length === 0) return { available: true };

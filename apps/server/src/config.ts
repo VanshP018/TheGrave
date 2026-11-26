@@ -73,6 +73,12 @@ export const envSchema = z
       emptyToUndef,
       z.enum(['low', 'medium', 'high']).optional(),
     ), // tier default
+    // The live interview room (voice): streamed turns on this model; INTERVIEW_ROOM_ENABLED=false switches it off.
+    INTERVIEW_ROOM_MODEL: z.preprocess(emptyToUndef, z.string().optional()),
+    INTERVIEW_ROOM_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     INTERVIEW_JSON_MODE: z.enum(['auto', 'json_schema', 'json_object']).default('auto'),
     GITHUB_TOKEN: z.preprocess(emptyToUndef, z.string().optional()),
     INTERVIEW_CONCURRENCY: z.coerce.number().int().positive().default(1),

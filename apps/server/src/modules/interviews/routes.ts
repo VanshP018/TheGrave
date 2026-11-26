@@ -53,6 +53,139 @@ function toSummary(r: Row): InterviewSummary {
 
 const retryAfter = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
 
+/** Charged analyses in the last rolling 24 h, and when the oldest one stops counting. */
+export async function analysisQuota(userId: string, budget: TierBudget) {
+  const rows = await prisma.interviewAnalysis.findMany({
+    where: { userId, charged: true, createdAt: { gte: new Date(Date.now() - DAY_MS) } },
+    select: { createdAt: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  const limit = budget.dailyLimit;
+  const used = rows.length;
+  const exhausted = used >= limit && rows.length > 0;
+  // The slot that frees first is the (used - limit + 1)th oldest.
+  const freeing = exhausted ? rows[used - limit]! : null;
+  return {
+    used,
+    limit,
+    resetsAt: freeing ? new Date(freeing.createdAt.getTime() + DAY_MS).toISOString() : null,
+    retryAtMs: freeing ? freeing.createdAt.getTime() + DAY_MS : null,
+  };
+}
+
+/** Every route that can start an analysis answers these refusals the same way. */
+export type StartAnalysisResult =
+  | { ok: true; row: { id: string; status: InterviewStatus } }
+  | { ok: false; status: number; body: Record<string, unknown>; retryAfterSec?: number };
+
+/**
+ * The checks and writes behind POST /interviews: one at a time per user, no analysis already running, the daily
+ * quota, global capacity and the queue cap; then the row, its job and retention. Shared with the live room, which
+ * starts an analysis when it is given a repo URL instead of an existing analysis.
+ */
+export async function startAnalysis(
+  env: { budget: TierBudget; capacity: () => ReturnType<typeof checkCapacity> },
+  userId: string,
+  input: { repoUrl: string; level: InterviewLevel },
+): Promise<StartAnalysisResult> {
+  const { budget } = env;
+  // One POST per user at a time, so two quick clicks can't both pass the checks below.
+  const lock = `interviews:post:${userId}`;
+  if ((await redis.set(lock, '1', 'EX', 10, 'NX')) !== 'OK')
+    return {
+      ok: false,
+      status: 409,
+      body: { error: 'Conflict', message: 'You already have an analysis running' },
+    };
+  try {
+    const active = await prisma.interviewAnalysis.findFirst({
+      where: {
+        userId,
+        status: { in: ['QUEUED', 'RUNNING'] },
+        createdAt: { gte: new Date(Date.now() - STALE_ACTIVE_MS) },
+      },
+      select: { id: true },
+    });
+    if (active)
+      return {
+        ok: false,
+        status: 409,
+        body: {
+          error: 'Conflict',
+          message: 'You already have an analysis running',
+          activeId: active.id,
+        },
+      };
+
+    const quota = await analysisQuota(userId, budget);
+    if (quota.used >= quota.limit) {
+      const retryAfterMs = Math.max(1000, (quota.retryAtMs ?? Date.now() + DAY_MS) - Date.now());
+      return {
+        ok: false,
+        status: 429,
+        retryAfterSec: retryAfter(retryAfterMs),
+        body: { error: 'Too Many Requests', message: 'Daily limit reached', retryAfterMs },
+      };
+    }
+
+    const cap = await env.capacity();
+    if (!cap.available) {
+      const retryAfterMs = Math.max(1000, cap.retryAt.getTime() - Date.now());
+      return {
+        ok: false,
+        status: 503,
+        retryAfterSec: retryAfter(retryAfterMs),
+        body: {
+          error: 'Service Unavailable',
+          message: 'The AI has reached its limit for today',
+          retryAfterMs,
+        },
+      };
+    }
+    if ((await interviewsQueue.getWaitingCount()) >= budget.queueMax)
+      return {
+        ok: false,
+        status: 503,
+        retryAfterSec: 30,
+        body: {
+          error: 'Service Unavailable',
+          message: 'Interview prep is busy, try again shortly',
+          retryAfterMs: 30_000,
+        },
+      };
+
+    // Canonical lower-case names (GitHub treats them case-insensitively), so cache keys line up.
+    const repo = parseGithubRepoUrl(input.repoUrl)!;
+    const row = await prisma.interviewAnalysis.create({
+      data: {
+        userId,
+        repoOwner: repo.owner.toLowerCase(),
+        repoName: repo.repo.toLowerCase(),
+        ref: repo.ref,
+        requestedLevel: input.level,
+      },
+    });
+    try {
+      await enqueueInterview(row.id);
+    } catch (err) {
+      await prisma.interviewAnalysis.delete({ where: { id: row.id } }).catch(() => undefined);
+      throw err;
+    }
+    // Retention: keep the newest INTERVIEW_RETENTION per user.
+    const old = await prisma.interviewAnalysis.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      skip: INTERVIEW_RETENTION,
+      select: { id: true },
+    });
+    if (old.length)
+      await prisma.interviewAnalysis.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
+    return { ok: true, row: { id: row.id, status: row.status as InterviewStatus } };
+  } finally {
+    await redis.del(lock).catch(() => undefined);
+  }
+}
+
 /** Interview prep from public GitHub repos (plan.md 5.1). The worker process does the analysis. */
 export async function interviewRoutes(
   app: FastifyInstance,
@@ -69,26 +202,6 @@ export async function interviewRoutes(
     checkCapacity({ redis, budget, models, dailyBudgetUsd: config.INTERVIEW_DAILY_BUDGET_USD });
   app.addHook('onRequest', app.authenticate);
 
-  /** Charged analyses in the last rolling 24 h, and when the oldest one stops counting. */
-  async function quotaFor(userId: string) {
-    const rows = await prisma.interviewAnalysis.findMany({
-      where: { userId, charged: true, createdAt: { gte: new Date(Date.now() - DAY_MS) } },
-      select: { createdAt: true },
-      orderBy: { createdAt: 'asc' },
-    });
-    const limit = budget.dailyLimit;
-    const used = rows.length;
-    const exhausted = used >= limit && rows.length > 0;
-    // The slot that frees first is the (used - limit + 1)th oldest.
-    const freeing = exhausted ? rows[used - limit]! : null;
-    return {
-      used,
-      limit,
-      resetsAt: freeing ? new Date(freeing.createdAt.getTime() + DAY_MS).toISOString() : null,
-      retryAtMs: freeing ? freeing.createdAt.getTime() + DAY_MS : null,
-    };
-  }
-
   app.get('/interviews', async (req): Promise<InterviewListResponse> => {
     const userId = req.auth!.userId;
     const [rows, quota, cap] = await Promise.all([
@@ -98,7 +211,7 @@ export async function interviewRoutes(
         orderBy: { createdAt: 'desc' },
         take: INTERVIEW_RETENTION,
       }),
-      quotaFor(userId),
+      analysisQuota(userId, budget),
       capacity(),
     ]);
     return {
@@ -165,95 +278,20 @@ export async function interviewRoutes(
     { config: { rateLimit: { max: 5, timeWindow: '1 minute', keyGenerator: userRateLimitKey } } },
     async (req, reply) => {
       const input = interviewCreateSchema.parse(req.body);
-      const userId = req.auth!.userId;
       if (!enabled)
         return reply.code(503).send({
           error: 'Service Unavailable',
           message: 'Interview prep is not set up on this server',
         });
-
-      // One POST per user at a time, so two quick clicks can't both pass the checks below.
-      const lock = `interviews:post:${userId}`;
-      if ((await redis.set(lock, '1', 'EX', 10, 'NX')) !== 'OK')
-        return reply
-          .code(409)
-          .send({ error: 'Conflict', message: 'You already have an analysis running' });
-      try {
-        const active = await prisma.interviewAnalysis.findFirst({
-          where: {
-            userId,
-            status: { in: ['QUEUED', 'RUNNING'] },
-            createdAt: { gte: new Date(Date.now() - STALE_ACTIVE_MS) },
-          },
-          select: { id: true },
-        });
-        if (active)
-          return reply.code(409).send({
-            error: 'Conflict',
-            message: 'You already have an analysis running',
-            activeId: active.id,
-          });
-
-        const quota = await quotaFor(userId);
-        if (quota.used >= quota.limit) {
-          const retryAfterMs = Math.max(
-            1000,
-            (quota.retryAtMs ?? Date.now() + DAY_MS) - Date.now(),
-          );
-          return reply
-            .code(429)
-            .header('Retry-After', retryAfter(retryAfterMs))
-            .send({ error: 'Too Many Requests', message: 'Daily limit reached', retryAfterMs });
-        }
-
-        const cap = await capacity();
-        if (!cap.available) {
-          const retryAfterMs = Math.max(1000, cap.retryAt.getTime() - Date.now());
-          return reply.code(503).header('Retry-After', retryAfter(retryAfterMs)).send({
-            error: 'Service Unavailable',
-            message: 'The AI has reached its limit for today',
-            retryAfterMs,
-          });
-        }
-        if ((await interviewsQueue.getWaitingCount()) >= budget.queueMax)
-          return reply.code(503).header('Retry-After', '30').send({
-            error: 'Service Unavailable',
-            message: 'Interview prep is busy, try again shortly',
-            retryAfterMs: 30_000,
-          });
-
-        // Canonical lower-case names (GitHub treats them case-insensitively), so cache keys line up.
-        const repo = parseGithubRepoUrl(input.repoUrl)!;
-        const row = await prisma.interviewAnalysis.create({
-          data: {
-            userId,
-            repoOwner: repo.owner.toLowerCase(),
-            repoName: repo.repo.toLowerCase(),
-            ref: repo.ref,
-            requestedLevel: input.level as InterviewLevel,
-          },
-        });
-        try {
-          await enqueueInterview(row.id);
-        } catch (err) {
-          await prisma.interviewAnalysis.delete({ where: { id: row.id } }).catch(() => undefined);
-          throw err;
-        }
-        // Retention: keep the newest INTERVIEW_RETENTION per user.
-        const old = await prisma.interviewAnalysis.findMany({
-          where: { userId },
-          orderBy: { createdAt: 'desc' },
-          skip: INTERVIEW_RETENTION,
-          select: { id: true },
-        });
-        if (old.length)
-          await prisma.interviewAnalysis.deleteMany({
-            where: { id: { in: old.map((o) => o.id) } },
-          });
-        return reply.code(202).send({ id: row.id, status: row.status });
-      } finally {
-        await redis.del(lock).catch(() => undefined);
+      const out = await startAnalysis({ budget, capacity }, req.auth!.userId, {
+        repoUrl: input.repoUrl,
+        level: input.level as InterviewLevel,
+      });
+      if (!out.ok) {
+        if (out.retryAfterSec !== undefined) reply.header('Retry-After', out.retryAfterSec);
+        return reply.code(out.status).send(out.body);
       }
+      return reply.code(202).send({ id: out.row.id, status: out.row.status });
     },
   );
 
