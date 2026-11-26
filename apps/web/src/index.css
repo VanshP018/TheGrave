@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 /* Sora is bundled (no request to Google Fonts): privacy, and a CSP that only allows our own origin (D-080). */
 @import '@fontsource-variable/sora';
+@import '@fontsource/pixelify-sans/400.css';
+@import '@fontsource/pixelify-sans/700.css';
 
 /*
  * Brand tokens: black + grey + light blue (decision.md D-053, recoloured in D-059). Contrast on #0a0a0a:
@@ -8,6 +10,7 @@
  * Nothing below 4.5:1 is used for text.
  */
 @theme {
+  --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
   --font-sora: 'Sora Variable', 'Sora', ui-sans-serif, system-ui, sans-serif;
 
   --color-hero-bg: #0a0a0a;
@@ -88,4 +91,36 @@ body {
     color: var(--color-ash-300);
     animation: none;
   }
+}
+
+/* The ring that closes around the interview orb while an answer is about to be sent (RoomOrb). */
+@keyframes room-countdown {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+.room-countdown-ring {
+  animation: room-countdown 1.2s linear forwards;
+}
+
+/* Lines the interviewer asked about, in the read-only code viewer (CodeViewer). */
+.room-hl-line {
+  background: rgb(92 184 255 / 0.15);
+}
+.room-hl-gutter {
+  border-left: 3px solid #5cb8ff;
+  margin-left: 3px;
+}
+
+/* The DSA interviewer pointed at this line of the candidate's code. */
+.interview-line-mark {
+  background: rgba(92, 184, 255, 0.14);
+}
+.interview-line-bar {
+  background: #5cb8ff;
+  width: 3px !important;
+  margin-left: 3px;
 }

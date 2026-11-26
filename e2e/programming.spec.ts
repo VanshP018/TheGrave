@@ -92,7 +92,7 @@ test('ranked programming battle: same codebase, first full pass wins', async ({ 
     await registerViaUi(page, username);
     await expect(page.getByRole('button', { name: 'Find match' })).toBeEnabled();
     await page.getByRole('link', { name: /^Debug/ }).click();
-    await expect(page.getByText('Ranked debugging')).toBeVisible();
+    await expect(page.getByText('Ranked debugging').first()).toBeVisible();
     players.push(page);
   }
   const [a, b] = players as [Page, Page];

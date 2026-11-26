@@ -46,6 +46,9 @@ x-app-env: &app-env
   INTERVIEW_MAX_REPO_MB: ${INTERVIEW_MAX_REPO_MB:-500}
   INTERVIEW_DAILY_LIMIT: ${INTERVIEW_DAILY_LIMIT:-}
   INTERVIEW_QUEUE_MAX: ${INTERVIEW_QUEUE_MAX:-}
+  # Live interview room (runs in the API process, streams from Groq).
+  INTERVIEW_ROOM_MODEL: ${INTERVIEW_ROOM_MODEL:-}
+  INTERVIEW_ROOM_ENABLED: ${INTERVIEW_ROOM_ENABLED:-true}
 
 services:
   postgres:

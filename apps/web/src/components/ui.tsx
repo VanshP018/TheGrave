@@ -90,7 +90,7 @@ export function PageHeader({
 }
 
 /**
- * A quieter, static version of the landing page's grid + blue glow, with no moving lights: the app's pages are
+ * A quiet, static blue glow, with no grid and no moving lights: the app's pages are
  * for focus (D-056). `fixed` pins it behind scrolling pages; otherwise it fills its positioned parent.
  */
 export function GlowBackdrop({
@@ -106,15 +106,6 @@ export function GlowBackdrop({
       className={`pointer-events-none inset-0 ${fixed ? 'fixed' : 'absolute'} ${className}`}
     >
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_70%_0%,rgb(92_184_255/0.12),transparent_70%)]" />
-      <div
-        className="absolute inset-0 opacity-[0.05]"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, #5cb8ff 1px, transparent 1px), linear-gradient(to bottom, #5cb8ff 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-          maskImage: 'radial-gradient(ellipse 80% 60% at 60% 0%, black, transparent 75%)',
-        }}
-      />
     </div>
   );
 }

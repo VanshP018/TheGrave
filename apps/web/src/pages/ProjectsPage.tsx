@@ -1,6 +1,7 @@
 import { AppShell } from '../components/AppShell';
-import { PracticeLayout } from '../components/play/PracticeLayout';
-import { FindMatchCard, Lobby } from '../components/Lobby';
+import { LobbyHeading, PracticeLayout } from '../components/play/PracticeLayout';
+import { Lobby } from '../components/Lobby';
+import { ArenaWheel } from '../components/play/ArenaWheel';
 import { RoomPanel } from '../components/play/RoomPanel';
 import { ProjectPracticeList } from '../components/project/ProjectPracticeList';
 import { useRoom } from '../stores/room';
@@ -15,28 +16,26 @@ export function ProjectsPage() {
   return (
     <AppShell wide>
       <PracticeLayout>
-        <div className="max-w-2xl">
-          <p className="text-xs font-medium uppercase tracking-[0.3em] text-azure">Debug</p>
-          <h1 className="mt-2 text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
-            Debug real codebases
-          </h1>
-          <p className="mt-3 text-[15px] font-light leading-relaxed text-ash-300">
-            Each challenge is a small project with bugs planted in it. Read the bug reports, explore
-            the files, run things in the terminal, and submit when the hidden tests should pass.
-          </p>
-        </div>
+        <LobbyHeading
+          eyebrow="Debug"
+          title="Debug real"
+          accent="codebases"
+          sub="Each challenge is a small project with bugs planted in it. Read the reports, explore the files, and submit when the hidden tests should pass."
+        />
 
         {/* Same matchmaking and rooms as DSA, against their own queue (decision.md D-067). */}
         <div className="mt-8">
           <Lobby />
-          <p className="mt-3 text-xs text-ash-400">
+          <div className="mt-4">
+            <RoomPanel defaultMode="PROGRAMMING">
+              {(rooms) => <ArenaWheel mode="PROGRAMMING" rooms={rooms} />}
+            </RoomPanel>
+          </div>
+          <p className="mt-4 text-center text-xs text-white/40">
             {inRoom
               ? 'You’re in a private room: leave or close it to queue for ranked.'
               : 'Both players get the same buggy codebase · first to pass every hidden test wins · When few players are online you may be matched with a practice bot'}
           </p>
-          <div className="mt-4">
-            <RoomPanel defaultMode="PROGRAMMING" lead={<FindMatchCard mode="PROGRAMMING" />} />
-          </div>
         </div>
 
         <ProjectPracticeList />

@@ -34,7 +34,27 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list']],
   use: { baseURL: `http://localhost:${WEB_PORT}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      testIgnore: /interview-room\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // The live interview needs a microphone and a camera: Chromium's fake devices give a real self-view and a
+      // real (synthetic) audio level, and the flags answer the permission prompt. Speech recognition and
+      // synthesis cannot run offline, so the spec stubs them (e2e/interview-room.spec.ts).
+      name: 'chromium-media',
+      testMatch: /interview-room\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        permissions: ['microphone', 'camera'],
+        launchOptions: {
+          args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+        },
+      },
+    },
+  ],
   webServer: [
     {
       command:

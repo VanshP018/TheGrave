@@ -13,7 +13,7 @@ test.beforeEach(async () => {
 test('the Interviews link sits in the nav and opens the form', async ({ page }) => {
   await registerViaUi(page, `intv${Date.now() % 100000}`);
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('link')).toHaveText(['Practice', 'Interviews', 'Leaderboard']);
+  await expect(nav.getByRole('link')).toHaveText(['Lobby', 'Interviews', 'Leaderboard']);
 
   const link = nav.getByRole('link', { name: 'Interviews' });
   await link.click();

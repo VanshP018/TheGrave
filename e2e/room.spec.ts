@@ -29,11 +29,12 @@ test('private room: invite link → ready → host starts a friendly, unrated ba
   const host = await player(browser, 'host');
   const guest = await player(browser, 'guest');
 
+  await host.getByRole('radio', { name: /Private Room/ }).click();
   await host.getByRole('button', { name: 'Create room' }).click();
   const code = (await host.getByTestId('room-code').textContent())!.trim();
   expect(code).toMatch(/^[A-Z2-9]{6}$/);
   // Ranked is off while you sit in a room.
-  await expect(host.getByRole('button', { name: 'Find match' })).toBeDisabled();
+  await expect(host.getByRole('button', { name: 'Find match' })).toHaveCount(0);
   await expect(host.getByRole('button', { name: 'Start battle' })).toBeDisabled();
 
   await guest.goto(`/play?room=${code}`);

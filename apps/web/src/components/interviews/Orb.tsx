@@ -1,7 +1,9 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
 
 export interface OrbProps {
   colors?: string[];
+  /** Seconds to ease to new `colors` when they change; 0 switches at once. */
+  colorFade?: number;
   hue?: number;
   backgroundColor?: string;
   size?: number;
@@ -21,6 +23,11 @@ export interface OrbProps {
   intro?: boolean;
   opacity?: number;
   paused?: boolean;
+  /**
+   * A live level from 0 to 1 (mic or speech energy), read inside the animation loop so audio never re-renders
+   * React. It swells the orb on top of the hover state; leave it out for the static look.
+   */
+  levelRef?: RefObject<number>;
   dpr?: number;
   className?: string;
   style?: CSSProperties;
@@ -28,6 +35,7 @@ export interface OrbProps {
 
 type Settings = {
   colors: string[];
+  colorFade: number;
   hue: number;
   backgroundColor: string;
   size: number;
@@ -47,6 +55,7 @@ type Settings = {
   intro: boolean;
   opacity: number;
   paused: boolean;
+  levelRef?: RefObject<number>;
   dpr?: number;
 };
 
@@ -246,6 +255,7 @@ const link = (gl: WebGL2RenderingContext): Program | null => {
 
 const Orb = ({
   colors = ['#9c43fe', '#4cc2e9', '#101499'],
+  colorFade = 0.9,
   hue = 0,
   backgroundColor = '#000000',
   size = 1,
@@ -265,6 +275,7 @@ const Orb = ({
   intro = true,
   opacity = 1,
   paused = false,
+  levelRef,
   dpr,
   className = '',
   style,
@@ -279,6 +290,7 @@ const Orb = ({
       palette[1] ?? palette[0] ?? '#4cc2e9',
       palette[2] ?? '#101499',
     ].map(String),
+    colorFade: Math.max(0, colorFade),
     hue,
     backgroundColor: String(backgroundColor),
     size: clamp(size, 0.1, 3),
@@ -298,6 +310,7 @@ const Orb = ({
     intro,
     opacity: clamp(opacity, 0, 1),
     paused,
+    levelRef,
     dpr,
   };
   const settingsRef = useRef(settings);
@@ -379,6 +392,9 @@ const Orb = ({
       reachSpeedY: 0,
       pulse: 0,
       pulseSpeed: 0,
+      /** The colours on screen: they ease toward the settings' colours each frame (see `colorFade`). */
+      shown: null as number[][] | null,
+      dt: 1 / 60,
       kick: settingsRef.current.intro && !reduce ? 2.5 : 0,
       reveal: settingsRef.current.intro && !reduce ? 0 : 1,
     };
@@ -412,7 +428,14 @@ const Orb = ({
 
     const render = () => {
       const s = settingsRef.current;
-      const [c1, c2, c3] = s.colors.map((value) => shiftHue(parse(value), s.hue));
+      const goal = s.colors.map((value) => shiftHue(parse(value), s.hue));
+      if (!state.shown || !s.colorFade || reduce) {
+        state.shown = goal.map((c) => [...c]);
+      } else {
+        const k = 1 - Math.exp(-state.dt / (s.colorFade / 3));
+        state.shown = state.shown.map((c, i) => c.map((v, j) => v + (goal[i]![j]! - v) * k));
+      }
+      const [c1, c2, c3] = state.shown as [number[], number[], number[]];
       const reveal = state.reveal;
       const back = reveal - 1;
       const grow = 1 + 2.2 * back * back * back + 1.2 * back * back;
@@ -459,6 +482,7 @@ const Orb = ({
       const s = settingsRef.current;
       const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
       last = now;
+      state.dt = dt;
       if (s.paused) {
         state.reveal = 1;
         render();
@@ -472,7 +496,9 @@ const Orb = ({
       const zone = region * region * (3 - 2 * region);
       const aimed = zone * clamp((distance - 0.15) / 0.45, 0, 1);
       const near = zone > 0.5;
-      const target = s.forceHoverState ? 1 : zone;
+      // Audio level (0..1) lifts the hover state and the swell, on top of the pointer and forceHoverState.
+      const level = motion ? clamp(s.levelRef?.current ?? 0, 0, 1) : 0;
+      const target = clamp((s.forceHoverState ? 1 : zone) + level * 0.5, 0, 1);
       state.hover += (target - state.hover) * (1 - Math.exp(-dt / 0.16));
       const reach = 0.075 * s.hoverIntensity * aimed;
       const goalX = distance > 0.0001 ? (px / distance) * reach : 0;
@@ -481,7 +507,8 @@ const Orb = ({
       state.reachSpeedY += (70 * (goalY - state.reachY) - 7 * state.reachSpeedY) * dt;
       state.reachX += state.reachSpeedX * dt;
       state.reachY += state.reachSpeedY * dt;
-      state.near += (aimed * s.hoverIntensity - state.near) * (1 - Math.exp(-dt / 0.12));
+      const nearGoal = aimed * s.hoverIntensity + level * Math.max(0.35, s.hoverIntensity) * 0.9;
+      state.near += (nearGoal - state.near) * (1 - Math.exp(-dt / 0.12));
 
       const step = dt * s.speed * motion;
       state.time += step;

@@ -32,14 +32,14 @@ export function AppShell({ children }: { children: ReactNode; wide?: boolean }) 
         <div className={`${NAV_ROW} md:h-auto! md:py-2 xl:h-16! xl:py-0`}>
           <Wordmark className={NAV_BRAND} />
           <nav aria-label="Main" className={NAV_LINKS}>
-            {/* Practice covers DSA (/play) and Debug (/projects); the sidebar on those pages switches between them. */}
+            {/* Lobby covers DSA (/play) and Debug (/projects); the sidebar on those pages switches between them. */}
             <NavLink
               to="/play"
               className={() =>
                 navLink(pathname.startsWith('/play') || pathname.startsWith('/projects'))
               }
             >
-              Practice
+              Lobby
             </NavLink>
             {/* New: the label carries a drifting light for a couple of weeks after launch (nav.ts). */}
             <NavLink

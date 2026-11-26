@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { PublicUser } from '@thegrave/shared';
 import { AppShell } from '../components/AppShell';
-import { PracticeLayout } from '../components/play/PracticeLayout';
-import { FindMatchCard, Lobby } from '../components/Lobby';
+import { LobbyHeading, PracticeLayout } from '../components/play/PracticeLayout';
+import { Lobby } from '../components/Lobby';
+import { ArenaWheel } from '../components/play/ArenaWheel';
 import { PracticeList } from '../components/play/PracticeList';
 import { RoomPanel } from '../components/play/RoomPanel';
 import { api } from '../lib/api';
@@ -18,25 +19,23 @@ export function HomePage() {
   return (
     <AppShell wide>
       <PracticeLayout>
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.3em] text-azure">Lobby</p>
-            <h1 className="mt-2 text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
-              {`Welcome, ${me?.username ?? '…'}`}
-            </h1>
-          </div>
-        </div>
+        <LobbyHeading
+          eyebrow={`Welcome, ${me?.username ?? '…'}`}
+          title="Choose your"
+          accent="mode"
+          sub="Spin the wheel, or pick a tile and dive in."
+        />
 
         <Lobby />
-        <p className="mt-3 text-xs text-ash-400">
+
+        <div className="mt-4">
+          <RoomPanel>{(rooms) => <ArenaWheel mode="DSA" rooms={rooms} />}</RoomPanel>
+        </div>
+        <p className="mt-4 text-center text-xs text-white/45">
           {inRoom
             ? 'You’re in a private room: leave or close it to queue for ranked.'
             : 'First fully accepted solution wins · ratings update the moment the match ends · When few players are online you may be matched with a practice bot'}
         </p>
-
-        <div className="mt-4">
-          <RoomPanel lead={<FindMatchCard />} />
-        </div>
 
         <PracticeList />
       </PracticeLayout>

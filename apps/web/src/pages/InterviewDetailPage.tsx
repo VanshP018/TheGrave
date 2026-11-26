@@ -21,6 +21,7 @@ import { DIFF } from '../components/play/PracticeList';
 import { btnPrimary, btnSecondary, card, focusRing, PageHeader } from '../components/ui';
 import { ApiRequestError } from '../lib/api';
 import { useCreateInterview, useDeleteInterview, useInterview } from '../lib/interviews';
+import { useCreateSession } from '../lib/interviewRoom';
 
 const chip = (on: boolean) =>
   `h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-sm transition-colors ${focusRing} ${
@@ -49,6 +50,7 @@ export default function InterviewDetailPage() {
   const { data: d, error, isPending } = useInterview(id);
   const remove = useDeleteInterview();
   const retry = useCreateInterview();
+  const live = useCreateSession();
   const [category, setCategory] = useState<InterviewCategory | 'ALL'>('ALL');
   const [difficulty, setDifficulty] = useState<Difficulty | 'ALL'>('ALL');
   const [confirming, setConfirming] = useState(false);
@@ -192,6 +194,30 @@ export default function InterviewDetailPage() {
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={live.isPending}
+                  onClick={() =>
+                    live.mutate(
+                      { analysisId: d.id },
+                      {
+                        onSuccess: ({ id: sid }) => void navigate(`/interviews/github/live/${sid}`),
+                        onError: (err) => {
+                          const body =
+                            err instanceof ApiRequestError
+                              ? (err.body as { activeId?: unknown; activeKind?: unknown })
+                              : null;
+                          if (typeof body?.activeId === 'string' && body.activeKind === 'session')
+                            void navigate(`/interviews/github/live/${body.activeId}`);
+                        },
+                      },
+                    )
+                  }
+                  className={btnPrimary}
+                  data-testid="start-live-from-analysis"
+                >
+                  {live.isPending ? 'Starting…' : 'Start live interview on this repo'}
+                </button>
                 <button type="button" onClick={() => void copy()} className={btnSecondary}>
                   {copied ? 'Copied' : 'Copy as Markdown'}
                 </button>
@@ -229,6 +255,15 @@ export default function InterviewDetailPage() {
                 )}
               </div>
             </div>
+            {live.isError && (
+              <p role="alert" className="mt-3 text-sm text-red-400">
+                {live.error instanceof ApiRequestError && live.error.status === 429
+                  ? 'You have used today’s live interviews. Try again later.'
+                  : live.error instanceof ApiRequestError
+                    ? live.error.body.message
+                    : 'Could not start a live interview.'}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Difficulty">
               {(['ALL', 'EASY', 'MEDIUM', 'HARD'] as const).map((df) => (
                 <button

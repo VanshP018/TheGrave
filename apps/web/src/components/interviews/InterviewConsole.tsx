@@ -22,7 +22,8 @@ const short = (title: string) => title.replace(/ Interview$/, '');
 /**
  * The interviewer: the voice orb (React Bits Orb), a tab row of modes with a sliding highlight
  * (framer-motion shared layout), one short line about the selected mode and Start (React Bits StarBorder:
- * a light that travels the button's edge). The orb takes the mode's colours and wakes while Start is hovered.
+ * a light that travels the button's edge). The orb eases to the mode's colours (inside its own frame loop, so
+ * the page does no work during the fade) and wakes while Start is hovered.
  */
 export function InterviewConsole({ modes }: { modes: ConsoleMode[] }) {
   const navigate = useNavigate();
@@ -39,11 +40,12 @@ export function InterviewConsole({ modes }: { modes: ConsoleMode[] }) {
       <div className="relative aspect-square w-[min(72vw,300px)]">
         <div
           aria-hidden
-          className="absolute inset-[-25%] rounded-full opacity-20 transition-[background] duration-700"
-          style={{ background: `radial-gradient(circle, ${mode.colors[0]}, transparent 65%)` }}
+          className="absolute inset-[-25%] rounded-full bg-[radial-gradient(circle,currentColor,transparent_65%)] opacity-20 transition-colors duration-1000 ease-out"
+          style={{ color: mode.colors[0] }}
         />
         <Orb
           colors={mode.colors}
+          colorFade={1}
           backgroundColor="#0a0a0a"
           forceHoverState={armed}
           hoverIntensity={0.6}

@@ -70,6 +70,39 @@ export async function api<T>(
   return parse<T>(res);
 }
 
+/**
+ * Like `api`, but hands back the raw Response so a streamed body (text/event-stream) can be read as it arrives.
+ * A 401 is refreshed and retried before any bytes are read; error statuses are the caller's to read.
+ */
+export async function apiStream(
+  path: string,
+  init: RequestInit & { json?: unknown } = {},
+): Promise<Response> {
+  const { json, ...rest } = init;
+  const send = () => {
+    const headers = new Headers(rest.headers);
+    const token = useAuth.getState().accessToken;
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (json !== undefined) headers.set('Content-Type', 'application/json');
+    headers.set('Accept', 'text/event-stream, application/json');
+    return fetch(`/api${path}`, {
+      ...rest,
+      headers,
+      credentials: 'same-origin',
+      body: json !== undefined ? JSON.stringify(json) : rest.body,
+    });
+  };
+  let res = await send();
+  if (res.status === 401 && (await refreshSession())) res = await send();
+  return res;
+}
+
+/** Turns a non-2xx Response into the ApiRequestError that `api` would have thrown. */
+export async function errorFromResponse(res: Response): Promise<ApiRequestError> {
+  const body = await res.json().catch(() => ({ error: res.statusText, message: res.statusText }));
+  return new ApiRequestError(res.status, body as ApiError);
+}
+
 export const authApi = {
   // Registration is two steps: an emailed code, then the account (decision.md D-076).
   register: (json: unknown) =>

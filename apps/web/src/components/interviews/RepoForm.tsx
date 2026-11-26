@@ -8,8 +8,9 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiRequestError } from '../../lib/api';
 import { isActive, useCreateInterview } from '../../lib/interviews';
+import { useCreateSession } from '../../lib/interviewRoom';
 import { useNow } from '../../lib/useNow';
-import { btnPrimary, card, focusRing, input } from '../ui';
+import { btnPrimary, btnSecondary, card, focusRing, input } from '../ui';
 import { LEVEL_LABEL, LEVELS, untilText } from './labels';
 
 /** The server's reason a submit was refused, in the user's words. */
@@ -22,6 +23,9 @@ function submitError(err: unknown): string {
   return 'Could not reach the server. Try again.';
 }
 
+type Mode = 'live' | 'written';
+const DURATIONS = [15, 25, 35] as const;
+
 export function RepoForm({
   data,
   initial,
@@ -31,6 +35,9 @@ export function RepoForm({
 }) {
   const navigate = useNavigate();
   const create = useCreateInterview();
+  const createSession = useCreateSession();
+  const [minutes, setMinutes] = useState<(typeof DURATIONS)[number]>(25);
+  const pending = create.isPending || createSession.isPending;
   const [url, setUrl] = useState(initial?.url ?? '');
   const [level, setLevel] = useState<InterviewLevel>(initial?.level ?? 'AUTO');
   const [error, setError] = useState<string | null>(null);
@@ -55,28 +62,53 @@ export function RepoForm({
     return msg === null;
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  /** The 409 body also names what is already running (not part of the shared ApiError type). */
+  const conflict = (err: unknown) => {
+    if (!(err instanceof ApiRequestError)) return null;
+    const body = err.body as { activeId?: unknown; activeKind?: unknown };
+    return typeof body.activeId === 'string'
+      ? { id: body.activeId, session: body.activeKind === 'session' }
+      : null;
+  };
+
+  const submit = (mode: Mode) => {
     if (!validate(url)) return;
-    create.mutate(
-      { repoUrl: url.trim(), level },
-      {
-        onSuccess: ({ id }) => void navigate(`/interviews/${id}`),
-        onError: (err) => {
-          // The 409 body also names the running analysis (not part of the shared ApiError type).
-          const activeId =
-            err instanceof ApiRequestError
-              ? (err.body as { activeId?: unknown }).activeId
-              : undefined;
-          if (typeof activeId === 'string') void navigate(`/interviews/${activeId}`);
-          else setError(submitError(err));
+    if (mode === 'written')
+      create.mutate(
+        { repoUrl: url.trim(), level },
+        {
+          onSuccess: ({ id }) => void navigate(`/interviews/${id}`),
+          onError: (err) => {
+            const c = conflict(err);
+            if (c) void navigate(`/interviews/${c.id}`);
+            else setError(submitError(err));
+          },
         },
-      },
-    );
+      );
+    else
+      createSession.mutate(
+        { repoUrl: url.trim(), level, durationMin: minutes },
+        {
+          onSuccess: ({ id }) => void navigate(`/interviews/github/live/${id}`),
+          onError: (err) => {
+            const c = conflict(err);
+            if (c)
+              void navigate(c.session ? `/interviews/github/live/${c.id}` : `/interviews/${c.id}`);
+            else setError(submitError(err));
+          },
+        },
+      );
   };
 
   return (
-    <form onSubmit={submit} className={`${card} p-4 sm:p-5`} noValidate>
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        submit('live');
+      }}
+      className={`${card} p-4 sm:p-5`}
+      noValidate
+    >
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="min-w-0 flex-1">
           <label htmlFor="repo-url" className="sr-only">
@@ -101,19 +133,6 @@ export function RepoForm({
             className={`${input} disabled:opacity-50`}
           />
         </div>
-        {active ? (
-          <Link to={`/interviews/${active.id}`} className={`${btnPrimary} sm:min-w-44`}>
-            Analysis in progress
-          </Link>
-        ) : (
-          <button
-            type="submit"
-            disabled={disabled || blockedNote !== null || create.isPending}
-            className={`${btnPrimary} sm:min-w-44`}
-          >
-            {create.isPending ? 'Starting…' : 'Analyze'}
-          </button>
-        )}
       </div>
       {error && (
         <p id="repo-url-error" role="alert" className="mt-2 text-sm text-red-400">
@@ -143,10 +162,55 @@ export function RepoForm({
         ))}
       </fieldset>
 
+      {active ? (
+        <div className="mt-5">
+          <Link to={`/interviews/${active.id}`} className={`${btnPrimary} sm:min-w-44`}>
+            Analysis in progress
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <button
+            type="submit"
+            disabled={disabled || blockedNote !== null || pending}
+            data-testid="start-live"
+            className={`${btnPrimary} sm:min-w-44`}
+          >
+            {createSession.isPending ? 'Starting…' : 'Start live interview'}
+          </button>
+          <div className="flex items-center gap-2 text-sm text-ash-300">
+            <label htmlFor="live-minutes">Length</label>
+            <select
+              id="live-minutes"
+              value={minutes}
+              disabled={disabled}
+              onChange={(e) => setMinutes(Number(e.target.value) as (typeof DURATIONS)[number])}
+              className="rounded-sm border border-ash-600 bg-ash-900 px-2 py-2 text-sm text-ink outline-none focus:border-azure"
+            >
+              {DURATIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m} min
+                </option>
+              ))}
+            </select>
+          </div>
+          <span aria-hidden className="hidden h-5 w-px bg-ash-700 sm:block" />
+          <button
+            type="button"
+            onClick={() => submit('written')}
+            disabled={disabled || blockedNote !== null || pending}
+            className={btnSecondary}
+          >
+            {create.isPending ? 'Starting…' : 'Analyze · written questions'}
+          </button>
+        </div>
+      )}
+
       <p className="mt-4 text-xs text-ash-400">
         {blockedNote ?? (
           <>
-            Public repos only · we never run your code
+            Public repos only · we never run your code · live interviews use your microphone, typing
+            works too
             {left !== null && quota && ` · ${left} of ${quota.limit} left today`}
           </>
         )}

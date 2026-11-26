@@ -29,10 +29,11 @@ export function useInterviews() {
 }
 
 /** One analysis; polls every 1.5 s until it is DONE or FAILED. */
-export function useInterview(id: string) {
+export function useInterview(id: string, enabled = true) {
   return useQuery({
     queryKey: ['interviews', id],
     queryFn: () => interviewsApi.get(id),
+    enabled,
     retry: (count, err) => (err as { status?: number }).status !== 404 && count < 2,
     refetchInterval: (q) => (q.state.data && isActive(q.state.data.status) ? POLL_MS : false),
   });

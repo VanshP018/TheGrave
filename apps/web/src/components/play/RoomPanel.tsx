@@ -232,17 +232,28 @@ function Room({ room }: { room: RoomView }) {
   );
 }
 
+/** What the arena wheel needs to create or join a private room. */
+export interface RoomActions {
+  code: string;
+  setCode: (code: string) => void;
+  /** Why the last create or join failed, a room notice, or why rooms are unavailable while queued. */
+  message: string | null;
+  disabled: boolean;
+  create: () => void;
+  submit: (e: FormEvent) => void;
+}
+
 /**
- * Private rooms (decision.md D-065), next to ranked matchmaking: create a room and share its code or
- * link, or join a friend's. `?room=CODE` in the URL joins straight away, which is what invite links do.
+ * Private rooms (decision.md D-065): create a room and share its code or link, or join a friend's.
+ * `?room=CODE` in the URL joins straight away, which is what invite links do. Inside a room this shows
+ * the room; otherwise it renders `children` with the create and join actions (the arena wheel).
  */
 export function RoomPanel({
   defaultMode = 'DSA',
-  lead,
+  children,
 }: {
   defaultMode?: MatchMode;
-  /** The ranked "Find match" card: it sits beside Create room (and stays, disabled, in a room). */
-  lead?: ReactNode;
+  children: (rooms: RoomActions) => ReactNode;
 }) {
   const room = useRoom((s) => s.room);
   const notice = useRoom((s) => s.notice);
@@ -279,13 +290,7 @@ export function RoomPanel({
     );
   }, [invite, connected, setParams]);
 
-  if (room)
-    return (
-      <div className="grid gap-4 md:grid-cols-2">
-        {lead}
-        <Room room={room} />
-      </div>
-    );
+  if (room) return <Room room={room} />;
 
   const create = async () => {
     setBusy(true);
@@ -294,54 +299,16 @@ export function RoomPanel({
     setBusy(false);
     if (!res.ok) setError(res.message);
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (normalizeRoomCode(code).length === ROOM_CODE_LENGTH) void join(code);
-  };
-  const disabled = !connected || busy || queued;
 
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {lead}
-      <ModeCard
-        tone={defaultMode === 'DSA' ? 'graphite' : 'forest'}
-        art={defaultMode === 'DSA' ? 'rooms' : 'pair'}
-        tag="Friendly · unrated"
-        title="Create room"
-        subtitle={`Challenge a friend to a ${defaultMode === 'DSA' ? 'DSA problem' : 'debugging race'}`}
-        onClick={() => void create()}
-        disabled={disabled}
-        footer={
-          <form onSubmit={submit} className="flex max-w-sm gap-2">
-            <label className="sr-only" htmlFor="room-code">
-              Room code
-            </label>
-            <input
-              id="room-code"
-              value={code}
-              onChange={(e) =>
-                setCode(normalizeRoomCode(e.target.value).slice(0, ROOM_CODE_LENGTH))
-              }
-              placeholder="HAVE A CODE?"
-              autoComplete="off"
-              spellCheck={false}
-              className={`h-10 min-w-0 flex-1 rounded-full bg-black/30 px-4 text-center font-mono text-sm uppercase tracking-[0.25em] text-ink ring-1 ring-inset ring-white/15 placeholder:tracking-[0.15em] placeholder:text-ash-400 ${focusRing}`}
-            />
-            <button
-              type="submit"
-              disabled={disabled || normalizeRoomCode(code).length !== ROOM_CODE_LENGTH}
-              className={`${btnSecondary} min-h-10 !rounded-full bg-black/20 px-5`}
-            >
-              Join
-            </button>
-          </form>
-        }
-      />
-      {(error || notice || queued) && (
-        <p className="text-sm text-ash-300 md:col-span-2" role="status">
-          {error ?? notice ?? 'Leave the ranked queue to use a private room.'}
-        </p>
-      )}
-    </div>
-  );
+  return children({
+    code,
+    setCode: (v) => setCode(normalizeRoomCode(v).slice(0, ROOM_CODE_LENGTH)),
+    message: error ?? notice ?? (queued ? 'Leave the ranked queue to use a private room.' : null),
+    disabled: !connected || busy || queued,
+    create: () => void create(),
+    submit: (e) => {
+      e.preventDefault();
+      if (normalizeRoomCode(code).length === ROOM_CODE_LENGTH) void join(code);
+    },
+  });
 }

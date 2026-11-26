@@ -19,6 +19,7 @@ import { RegisterPage } from './pages/RegisterPage';
 // Monaco is large: only load it when a battle opens.
 const BattlePage = lazy(() => import('./pages/BattlePage'));
 const InterviewDetailPage = lazy(() => import('./pages/InterviewDetailPage'));
+const GithubLiveInterviewPage = lazy(() => import('./pages/GithubLiveInterviewPage'));
 const PracticePage = lazy(() => import('./pages/PracticePage'));
 const ProjectPage = lazy(() => import('./pages/ProjectPage'));
 // framer-motion stays out of the app bundle for signed-in pages.
@@ -60,6 +61,14 @@ export default function App() {
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/interviews" element={<InterviewsHubPage />} />
         <Route path="/interviews/github" element={<GithubInterviewPage />} />
+        <Route
+          path="/interviews/github/live/:id"
+          element={
+            <Suspense fallback={<FullScreenMessage>Opening the interview room…</FullScreenMessage>}>
+              <GithubLiveInterviewPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/interviews/:id"
           element={
