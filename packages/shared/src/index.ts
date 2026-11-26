@@ -8,3 +8,5 @@ export * from './profile.js';
 export * from './project.js';
 export * from './room.js';
 export * from './socket-events.js';
+export * from './interview-room.js';
+export * from './sentences.js';

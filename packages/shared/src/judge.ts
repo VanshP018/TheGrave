@@ -14,7 +14,7 @@ export const VERDICTS = [
 export type Verdict = (typeof VERDICTS)[number];
 
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD';
-export type SubmissionKind = 'RUN' | 'SUBMIT';
+export type SubmissionKind = 'RUN' | 'SUBMIT' | 'INTERVIEW_RUN' | 'INTERVIEW_SUBMIT';
 export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
 
 export const MAX_CODE_BYTES = 64 * 1024;
